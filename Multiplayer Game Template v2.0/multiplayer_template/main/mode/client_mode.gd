@@ -1,6 +1,8 @@
 class_name ClientMode
 extends Mode
 
+signal left_lobby #this client is no longer in its lobby: it left, or the lobby dropped it. From a server's lobby it heads back to the server
+
 enum CLIENT_STATE {NOT_CONNECTED, CONNECTING_TO_SERVER, CONNECTED_TO_SERVER, CONNECTING_TO_LOBBY, CONNECTED_TO_LOBBY}
 
 var state : int = CLIENT_STATE.NOT_CONNECTED
@@ -21,6 +23,8 @@ var noray_manager : NorayManager
 
 var custom_noray_ip : String = ""
 
+var _pending_lobby_port : int = -1 #a lobby the server is starting for this client, which it joins as soon as the lobby shows up
+
 func _init() -> void:
 	id = "client"
 	Network.connected_to_server.connect(_on_connected_to_server)
@@ -32,12 +36,15 @@ func open() -> void:
 	super()
 	
 	matchmaker = Main.main.matchmaker_scene.instantiate() #
-	Main.main.add_child(matchmaker, true)
-	
+	add_node(matchmaker)
+	matchmaker.lobby_launched.connect(_on_lobby_launched)
+	matchmaker.game_refused.connect(_on_game_refused)
+	matchmaker.database.data_changed.connect(_join_pending_lobby)
+
 	lobby = Main.main.lobby_scene.instantiate()
 	lobby.authority_acknowleged.connect(_on_authority_acknowleged)
 	lobby.accepted_into_lobby.connect(_on_accepted_into_lobby)
-	Main.main.add_child(lobby, true)
+	add_node(lobby)
 	
 	Main.output("Opening client mode") 
 	server_port = Network.port #save default port so we can put it back when we close the mode
@@ -46,9 +53,15 @@ func open() -> void:
 func close() -> void:
 	Network.close_peer()
 	close_local_client()
-	
-	matchmaker.queue_free()
-	lobby.queue_free()
+	_free_noray_manager()
+	#a closed mode must stop reacting to the network, or it would answer the next mode's connections too
+	Network.connected_to_server.disconnect(_on_connected_to_server)
+	Network.connection_failed.disconnect(_on_connection_failed)
+	Network.server_disconnected.disconnect(_on_disconnected_to_server)
+	state = CLIENT_STATE.NOT_CONNECTED
+
+	free_node(matchmaker)
+	free_node(lobby)
 	
 	Network.port = server_port #reset Network port to default
 	
@@ -60,8 +73,41 @@ func close() -> void:
 func join_server(ip : String):
 	state = CLIENT_STATE.CONNECTING_TO_SERVER
 	server_ip = ip #save server ip for later
+	_pending_lobby_port = -1 #a lobby asked of another server (or before reconnecting) must not be matched by port on this one
+	matchmaker.active = true #only the server has the lobby list, a lobby doesn't
 	Network.initiate_enet_client(ip)
-	
+
+
+func return_to_server() -> void:
+	Main.output("Attempting to join server")
+	Network.port = server_port
+	join_server(server_ip)
+
+
+func create_lobby(lobby_name : String) -> void: #asks the server to start a lobby, and joins it once it is up
+	if state == CLIENT_STATE.CONNECTED_TO_SERVER:
+		matchmaker.request_new_lobby.rpc_id(1, lobby_name)
+
+
+func _on_game_refused(_server_game : String, _server_version : String) -> void: #the server runs another game or version, so there is nothing to do on it
+	state = CLIENT_STATE.NOT_CONNECTED
+	Network.close_peer.call_deferred() #not from inside the multiplayer API's authentication callback
+
+
+func _on_lobby_launched(port : int) -> void:
+	_pending_lobby_port = port
+	_join_pending_lobby()
+
+
+func _join_pending_lobby() -> void:
+	if _pending_lobby_port == -1 or state != CLIENT_STATE.CONNECTED_TO_SERVER:
+		return
+	for data in matchmaker.database.data.values():
+		if data.stats.lobby_port == _pending_lobby_port:
+			_pending_lobby_port = -1
+			join_lobby(data)
+			return
+
 	
 func launch_local_client() -> void:
 	Network.server_browser.start_listening()
@@ -82,19 +128,29 @@ func direct_join_lobby(ip : String, port : int, member_data : LobbyMember = my_m
 	Network.close_peer()
 	server_port = Network.port #save server port for rejoining server later
 	Network.port = port
+	matchmaker.active = false
 	Network.initiate_enet_client(ip)
 	
 	
 func join_noray_lobby(game_id : String, member_data : LobbyMember = my_member_data) -> void:
 	Network.close_peer()
+	_free_noray_manager() #a previous attempt's manager must not answer this attempt's connect
 	noray_manager = NorayManager.new()
+	noray_manager.name = "NorayManager" #(named, so add_node can check it kept the name)
+	add_node(noray_manager)
 	if custom_noray_ip != "":
 		noray_manager.custom_noray_server_ip = custom_noray_ip
 	my_member_data = member_data
 	my_member_data.version = ProjectSettings.get_setting("application/config/version")
 	server_port = Network.port
 	state = CLIENT_STATE.CONNECTING_TO_LOBBY
+	matchmaker.active = false
 	noray_manager.initiate_noray_client(game_id)
+
+
+func _free_noray_manager() -> void:
+	free_node(noray_manager) #leaves the tree now (disconnecting from Noray), not at the end of the frame
+	noray_manager = null
 
 
 	
@@ -110,6 +166,7 @@ func join_lobby(data : LobbyData, member_data : LobbyMember = my_member_data) ->
 	Network.close_peer()
 	server_port = Network.port #save server port for rejoining server later
 	Network.port = data.stats.lobby_port
+	matchmaker.active = false
 	Network.initiate_enet_client(ip)
 	
 	
@@ -123,7 +180,9 @@ func request_membership_in_lobby(member : LobbyMember) -> void:
 		
 		
 func _on_accepted_into_lobby() -> void:
-	pass
+	var me : LobbyMember = lobby.get_member_by_id(Main.main.multiplayer.get_unique_id())
+	if me != null:
+		my_member_data.name = me.name #the lobby may have numbered it ("Player 2") if the name was taken
 	
 	
 func _on_authority_acknowleged(member_has_authority : bool) -> void:
@@ -133,7 +192,16 @@ func _on_authority_acknowleged(member_has_authority : bool) -> void:
 	
 func leave_lobby() -> void:
 	lobby.leave_lobby()
-	
+	_left_lobby()
+
+
+func _left_lobby() -> void:
+	if server_ip == "": #joined straight to a lobby (noray), so there is no server to go back to
+		state = CLIENT_STATE.NOT_CONNECTED
+	else:
+		return_to_server()
+	left_lobby.emit()
+
 	
 func _on_connected_to_server() -> void:
 	match state:
@@ -153,8 +221,11 @@ func _on_connection_failed() -> void:
 			state = CLIENT_STATE.NOT_CONNECTED
 		CLIENT_STATE.CONNECTING_TO_LOBBY:
 			Network.port = server_port
-			join_server(server_ip)
-			
+			if server_ip == "": #joined straight to a lobby (noray), so there is no server to fall back to
+				state = CLIENT_STATE.NOT_CONNECTED
+			else:
+				return_to_server()
+
 		
 func _on_disconnected_to_server() -> void:
 	Main.output("Client mode disconnected to server " + str(state))
@@ -164,12 +235,7 @@ func _on_disconnected_to_server() -> void:
 		CLIENT_STATE.CONNECTED_TO_LOBBY:
 			if lobby.game_manager.is_game_loaded:
 				lobby.end_game()
-			Network.port = server_port
-			if server_ip == "":
-				Main.output("Cannot rejoin main server because server ip is invalid")
-			else:
-				Main.output("Attempting to join server")
-				join_server(server_ip)
+			_left_lobby()
 				
 
 func get_game() -> Node:

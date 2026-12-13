@@ -13,23 +13,25 @@ func open() -> void:
 	super()
 	lobby_manager = Main.main.lobby_manager_scene.instantiate()
 	lobby_manager.is_master = true
-	Main.main.add_child(lobby_manager, true)
+	add_node(lobby_manager)
 	
 	lobby_database = Main.main.lobby_database_scene.instantiate()
-	Main.main.add_child(lobby_database, true)
+	add_node(lobby_database)
 	
 	matchmaker = Main.main.matchmaker_scene.instantiate()
 	matchmaker.is_master = true
-	Main.main.add_child(matchmaker, true)
+	add_node(matchmaker)
 	
 	Main.output("Opening server mode")
-	
+	if Main.has_arg_option("--launch-server"): #so a headless server starts serving without menu clicks
+		launch_server()
+
 	
 func close() -> void:
 	close_server()
-	lobby_manager.queue_free()
-	lobby_database.queue_free()
-	matchmaker.queue_free()
+	free_node(lobby_manager)
+	free_node(lobby_database)
+	free_node(matchmaker)
 	Main.output("Closing server mode")
 	super()
 
@@ -48,8 +50,8 @@ func close_server() -> void:
 	Network.server_browser.stop_broadcast()
 	
 	
-func launch_lobby() -> void:
-	lobby_manager.launch_lobby()
+func launch_lobby(extra_args : Array[String] = []) -> int: #returns the new lobby's port
+	return lobby_manager.launch_lobby(extra_args)
 	
 	
 func get_additional_lobby_args() -> Array[String]:

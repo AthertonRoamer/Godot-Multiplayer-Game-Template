@@ -12,6 +12,8 @@ func _ready() -> void:
 	if Main.mode:
 		if Main.mode.tag_list.has("lobby"):
 			$SubMenuHolder.open_menu("lobby")
+		elif Main.mode is DedicatedServerMode:
+			$SubMenuHolder.open_menu("server")
 	
 	
 func _on_game_started() -> void:

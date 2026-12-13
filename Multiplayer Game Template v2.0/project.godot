@@ -22,13 +22,18 @@ config/icon="res://icon.svg"
 
 [autoload]
 
-Network="*res://multiplayer_template/network/network.tscn"
 Noray="*uid://gu4bv4tgms3x"
 PacketHandshake="*uid://tt3j25a05n7c"
+NetworkTime="*uid://cnqdxyjptkfvp"
+NetworkTimeSynchronizer="*uid://5rmn2ik3kjo8"
+NetworkRollback="*uid://gas743comroj"
+NetworkEvents="*uid://bdmobxxptryj0"
+NetworkPerformance="*uid://cqgf7aqmjfoa3"
+Network="*res://multiplayer_template/network/network.tscn"
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/netfox.internals/plugin.cfg", "res://addons/netfox.noray/plugin.cfg")
+enabled=PackedStringArray("res://addons/netfox.internals/plugin.cfg", "res://addons/netfox.noray/plugin.cfg", "res://addons/netfox/plugin.cfg")
 
 [file_customization]
 
@@ -39,6 +44,11 @@ folder_colors={
 "res://deprecated_multiplayer_template/old_lobby_system/": "red",
 "res://multiplayer_template/menu/old_main_menu/": "red"
 }
+
+[netfox]
+
+time/tickrate=60
+time/sync_to_physics=false
 
 [rendering]
 

@@ -24,6 +24,7 @@ signal server_disconnected
 
 @export var port : int = 3000
 @export var max_clients : int = 32
+@export var bind_ip : String = "*" #the address a server listens on: "*" for every network, "127.0.0.1" for this machine only
 
 @export var server_browser : ServerBrowser
 
@@ -39,6 +40,11 @@ var refuse_new_connections : bool = false:
 				refuse_new_connections = b
 				
 var noray : bool = false
+##A second way to connect when this one fails (Noray's relay, after a direct connection through the NAT). Called instead of reporting the failure if it
+##returns true; used once.
+var fallback : Callable = Callable()
+##Why the last connection failed, for the menu to show. Cleared on each new attempt.
+var failure_reason : String = ""
 
 #global scope means this node changes the multiplayer_peer of the scene tree
 #local scope means this node gives itself a new MultiplayerApi
@@ -83,6 +89,7 @@ func initiate_enet_server() -> void:
 	close_peer()
 	is_server = true
 	peer = ENetMultiplayerPeer.new()
+	peer.set_bind_ip(bind_ip)
 	var ok = peer.create_server(port, max_clients)
 	if ok != OK:
 		Main.output("Failed to create server. Error " + str(ok))
@@ -121,6 +128,10 @@ func initiate_enet_client(ip : String) -> void:
 func close_peer() -> void:
 	if multiplayer.multiplayer_peer.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED:
 		multiplayer.multiplayer_peer.close()
+		if scope == Scope.Global:
+			#netfox only stops its clock when the server drops us, not when we close the peer ourselves. Left running, it would keep
+			#this connection's time when we connect somewhere else (from the server to a lobby), and refuse to sync to the new host
+			NetworkTime.stop()
 		peer_closed.emit()
 	refuse_new_connections = false
 	is_server = false
@@ -130,16 +141,43 @@ func close_peer() -> void:
 	
 func _on_connected_to_server() -> void:
 	Main.output("Connected to server")
+	fallback = Callable()
+	failure_reason = ""
 	connected_to_server.emit()
-	
+
 
 func _on_connection_failed() -> void:
 	Main.output("Connection to server failed")
+	if fallback.is_valid():
+		var second_try : Callable = fallback
+		fallback = Callable()
+		if second_try.call():
+			Main.output("Trying another way to connect")
+			return
 	connection_failed.emit()
 	
 	
+##How long ENet waits for a silent peer before it drops it. Its own default drops one after as little as 5 s (30 s at most), which a weak connection's
+##dropout at the start of a match was enough for: the lobby removed the joining player, who heard nothing more and ended up back at the join screen
+##(reproduced with tests/harness/latency_proxy.py --stall 12). Now nobody is dropped before TIMEOUT_MIN_MSEC of silence, and everybody is by TIMEOUT_MAX_MSEC.
+const TIMEOUT_LIMIT : int = 64 #ENet's retry factor (its default is 32)
+const TIMEOUT_MIN_MSEC : int = 25000
+const TIMEOUT_MAX_MSEC : int = 60000
+
+
+##Only for a direct ENet link: the server has one to every client, a client only to the server (peer 1; the other clients are reached through it).
+func _be_patient_with(id : int) -> void:
+	var enet : ENetMultiplayerPeer = multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if enet == null or not (is_server or id == 1):
+		return
+	var link : ENetPacketPeer = enet.get_peer(id)
+	if link != null:
+		link.set_timeout(TIMEOUT_LIMIT, TIMEOUT_MIN_MSEC, TIMEOUT_MAX_MSEC)
+
+
 func _on_peer_connected(id) -> void:
 	Main.output("Peer connected with id: " + str(id))
+	_be_patient_with(id)
 	if is_server:
 		client_count += 1
 	peer_connected.emit(id)

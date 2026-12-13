@@ -1,0 +1,230 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://multiplayer_template/menu/online_menu/online_menu.gd" id="1_root"]
+[ext_resource type="Script" path="res://multiplayer_template/menu/sub_menu/sub_menu_holder.gd" id="3_holder"]
+[ext_resource type="Script" path="res://multiplayer_template/menu/online_menu/browser_menu.gd" id="4_browser"]
+[ext_resource type="Script" path="res://multiplayer_template/menu/online_menu/server_lobby_menu.gd" id="5_lobby"]
+[ext_resource type="PackedScene" path="res://multiplayer_template/menu/p2p_host_noray_menu/lobby_display.tscn" id="7_display"]
+[ext_resource type="Script" path="res://multiplayer_template/menu/p2p_host_noray_menu/version_label.gd" id="8_version"]
+[ext_resource type="Script" path="res://multiplayer_template/menu/p2p_host_noray_menu/version_warning.gd" id="9_warning"]
+
+[node name="OnlineMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_root")
+
+[node name="Online" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="ColorRect" type="ColorRect" parent="Online"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.3372549, 0.37254903, 0.4627451, 1)
+
+[node name="SubMenuHolder" type="Control" parent="Online"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -196.0
+offset_top = -148.0
+offset_right = 196.0
+offset_bottom = 292.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("3_holder")
+
+[node name="BrowserMenu" type="Control" parent="Online/SubMenuHolder"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("4_browser")
+
+[node name="VBoxContainer" type="VBoxContainer" parent="Online/SubMenuHolder/BrowserMenu"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="NameLabel" type="Label" parent="Online/SubMenuHolder/BrowserMenu/VBoxContainer"]
+layout_mode = 2
+text = "Your name"
+vertical_alignment = 1
+
+[node name="NameInput" type="LineEdit" parent="Online/SubMenuHolder/BrowserMenu/VBoxContainer"]
+layout_mode = 2
+text = "Player"
+max_length = 20
+
+[node name="Status" type="Label" parent="Online/SubMenuHolder/BrowserMenu/VBoxContainer"]
+layout_mode = 2
+text = "Connecting to the server..."
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Retry" type="Button" parent="Online/SubMenuHolder/BrowserMenu/VBoxContainer"]
+visible = false
+layout_mode = 2
+text = "Retry"
+
+[node name="LobbyList" type="VBoxContainer" parent="Online/SubMenuHolder/BrowserMenu/VBoxContainer"]
+layout_mode = 2
+
+[node name="CreateRow" type="HBoxContainer" parent="Online/SubMenuHolder/BrowserMenu/VBoxContainer"]
+layout_mode = 2
+
+[node name="LobbyNameInput" type="LineEdit" parent="Online/SubMenuHolder/BrowserMenu/VBoxContainer/CreateRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Lobby name"
+max_length = 24
+
+[node name="Create" type="Button" parent="Online/SubMenuHolder/BrowserMenu/VBoxContainer/CreateRow"]
+layout_mode = 2
+disabled = true
+text = "Create Lobby"
+
+[node name="NorayMenu" type="Button" parent="Online/SubMenuHolder/BrowserMenu/VBoxContainer"]
+layout_mode = 2
+text = "Peer to Peer Menu"
+
+[node name="AdvancedToggleContainer" type="HBoxContainer" parent="Online/SubMenuHolder/BrowserMenu/VBoxContainer"]
+layout_mode = 2
+
+[node name="CheckButton" type="CheckButton" parent="Online/SubMenuHolder/BrowserMenu/VBoxContainer/AdvancedToggleContainer"]
+layout_mode = 2
+text = "Advanced"
+
+[node name="Advanced" type="VBoxContainer" parent="Online/SubMenuHolder/BrowserMenu/VBoxContainer"]
+visible = false
+layout_mode = 2
+
+[node name="ServerRow" type="HBoxContainer" parent="Online/SubMenuHolder/BrowserMenu/VBoxContainer/Advanced"]
+layout_mode = 2
+
+[node name="ServerIP" type="LineEdit" parent="Online/SubMenuHolder/BrowserMenu/VBoxContainer/Advanced/ServerRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Server address (blank: the usual server)"
+
+[node name="Connect" type="Button" parent="Online/SubMenuHolder/BrowserMenu/VBoxContainer/Advanced/ServerRow"]
+layout_mode = 2
+text = "Connect"
+
+[node name="Label" type="Label" parent="Online/SubMenuHolder/BrowserMenu/VBoxContainer/Advanced"]
+layout_mode = 2
+text = "Connect switches to this server. Leave it blank for the usual server. It's remembered for next time."
+autowrap_mode = 3
+
+[node name="ServerLobbyMenu" type="Control" parent="Online/SubMenuHolder"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("5_lobby")
+menu_name = "server_lobby"
+
+[node name="VBoxContainer" type="VBoxContainer" parent="Online/SubMenuHolder/ServerLobbyMenu"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="LobbyName" type="Label" parent="Online/SubMenuHolder/ServerLobbyMenu/VBoxContainer"]
+layout_mode = 2
+horizontal_alignment = 1
+
+[node name="Start" type="Button" parent="Online/SubMenuHolder/ServerLobbyMenu/VBoxContainer"]
+layout_mode = 2
+text = "Start"
+
+[node name="Waiting" type="Label" parent="Online/SubMenuHolder/ServerLobbyMenu/VBoxContainer"]
+layout_mode = 2
+text = "Waiting for the host to start the match"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="LobbyDisplay" parent="Online/SubMenuHolder/ServerLobbyMenu/VBoxContainer" instance=ExtResource("7_display")]
+layout_mode = 2
+
+[node name="Leave" type="Button" parent="Online/SubMenuHolder/ServerLobbyMenu/VBoxContainer"]
+layout_mode = 2
+text = "Leave"
+
+[node name="VersionLabel" type="Label" parent="Online"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -207.0
+offset_top = -49.0
+offset_right = -51.0
+offset_bottom = -3.0
+grow_horizontal = 0
+grow_vertical = 0
+script = ExtResource("8_version")
+
+[node name="VersionWarning" type="Label" parent="Online"]
+visible = false
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.5
+anchor_top = 0.887
+anchor_right = 0.5
+anchor_bottom = 0.887
+offset_left = -180.0
+offset_top = -14.776001
+offset_right = 179.0
+offset_bottom = 8.223999
+text = "Warning: Players have different game versions.
+Make sure everyone has the most recent version"
+horizontal_alignment = 1
+script = ExtResource("9_warning")
+
+[node name="BackToOnline" type="Button" parent="."]
+visible = false
+layout_mode = 0
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 160.0
+offset_bottom = 52.0
+text = "Back to Online"
+
+[connection signal="pressed" from="Online/SubMenuHolder/BrowserMenu/VBoxContainer/Retry" to="Online/SubMenuHolder/BrowserMenu" method="_on_retry_pressed"]
+[connection signal="pressed" from="Online/SubMenuHolder/BrowserMenu/VBoxContainer/CreateRow/Create" to="Online/SubMenuHolder/BrowserMenu" method="_on_create_pressed"]
+[connection signal="pressed" from="Online/SubMenuHolder/BrowserMenu/VBoxContainer/NorayMenu" to="Online/SubMenuHolder/BrowserMenu" method="_on_noray_menu_pressed"]
+[connection signal="toggled" from="Online/SubMenuHolder/BrowserMenu/VBoxContainer/AdvancedToggleContainer/CheckButton" to="Online/SubMenuHolder/BrowserMenu" method="_on_advanced_toggled"]
+[connection signal="text_submitted" from="Online/SubMenuHolder/BrowserMenu/VBoxContainer/Advanced/ServerRow/ServerIP" to="Online/SubMenuHolder/BrowserMenu" method="_on_server_ip_submitted"]
+[connection signal="pressed" from="Online/SubMenuHolder/BrowserMenu/VBoxContainer/Advanced/ServerRow/Connect" to="Online/SubMenuHolder/BrowserMenu" method="_on_connect_pressed"]
+[connection signal="pressed" from="Online/SubMenuHolder/ServerLobbyMenu/VBoxContainer/Start" to="Online/SubMenuHolder/ServerLobbyMenu" method="_on_start_pressed"]
+[connection signal="pressed" from="Online/SubMenuHolder/ServerLobbyMenu/VBoxContainer/Leave" to="Online/SubMenuHolder/ServerLobbyMenu" method="_on_leave_pressed"]
+[connection signal="pressed" from="BackToOnline" to="." method="_on_back_to_online_pressed"]

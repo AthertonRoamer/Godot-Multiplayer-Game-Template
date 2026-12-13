@@ -14,9 +14,9 @@ func open() -> void:
 	default_port = Network.port #save default port for later
 	lobby = Main.main.lobby_scene.instantiate()
 	lobby.is_master = true
-	Main.main.add_child(lobby, true)
+	add_node(lobby)
 	matchmaker = Main.main.matchmaker_scene.instantiate() #
-	Main.main.add_child(matchmaker, true)
+	add_node(matchmaker)
 	#lobby_manager = Main.main.lobby_manager_scene.instantiate()
 	#Main.main.add_child(lobby_manager, true)
 	
@@ -31,7 +31,8 @@ func close() -> void:
 	#lobby_manager.close_peer()
 	#lobby_manager.queue_free()
 	
-	lobby.queue_free()
+	free_node(lobby)
+	free_node(matchmaker) #(was left in the tree before, where the next mode's Matchmaker would have been renamed)
 	Network.close_peer()
 	#super()
 	Main.output("Closing server_lobby mode")

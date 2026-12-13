@@ -68,6 +68,7 @@ vertical_alignment = 1
 [node name="NameInput" type="LineEdit" parent="SubMenuHolder/DefaultMenu/VBoxContainer" unique_id=515653271]
 layout_mode = 2
 text = "Player"
+max_length = 20
 
 [node name="Host" type="Button" parent="SubMenuHolder/DefaultMenu/VBoxContainer" unique_id=1206445595]
 layout_mode = 2
@@ -167,6 +168,7 @@ visible = false
 layout_mode = 2
 text = "Connecting..."
 horizontal_alignment = 1
+autowrap_mode = 3
 
 [node name="GameIDInput" type="LineEdit" parent="SubMenuHolder/ClientMenu/VBoxContainer" unique_id=1217014923]
 layout_mode = 2

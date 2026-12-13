@@ -30,7 +30,7 @@ static func output(m) -> void:
 static func parse_arguments() -> void:
 	var args = OS.get_cmdline_args()
 	for a in args:
-		var arr : Array = a.split(" ")
+		var arr : Array = a.split(" ", true, 1) #only the first space separates option and parameter, so "--name My Lobby" keeps its spaces
 		arg_dictionary[arr[0]] = ""
 		if arr.size() > 1:
 			arg_dictionary[arr[0]] = arr[1]
@@ -47,6 +47,8 @@ static func parse_arguments() -> void:
 	if modes.has(mode_parameter):
 		open_mode(modes[mode_parameter])
 	if has_arg_option("--debug-menu") and OS.is_debug_build():
+		main.menu_scene = main.configuration.debug_menu_scene
+	if mode is DedicatedServerMode and DisplayServer.get_name() != "headless": #a server run in a window gets the debug menu, which has its controls
 		main.menu_scene = main.configuration.debug_menu_scene
 
 
@@ -79,7 +81,10 @@ func _ready() -> void:
 	configuration.configure(self)
 	
 	#load components from configuration
-	menu_scene = configuration.menu_scene
+	if configuration.use_debug_menu:
+		menu_scene = configuration.debug_menu_scene
+	else:
+		menu_scene = configuration.menu_scene
 	lobby_manager_scene = configuration.lobby_manager_scene
 	lobby_scene = configuration.lobby_scene
 	lobby_database_scene = configuration.lobby_database_scene

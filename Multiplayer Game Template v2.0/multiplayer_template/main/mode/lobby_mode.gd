@@ -18,9 +18,9 @@ func open() -> void:
 	default_port = Network.port #save default port for later
 	lobby = Main.main.lobby_scene.instantiate()
 	lobby.is_master = true
-	Main.main.add_child(lobby, true)
+	add_node(lobby)
 	lobby_manager = Main.main.lobby_manager_scene.instantiate()
-	Main.main.add_child(lobby_manager, true)
+	add_node(lobby_manager)
 	
 	Main.output("Opening lobby mode")
 
@@ -28,8 +28,8 @@ func open() -> void:
 func close() -> void:
 	Network.port = default_port #restore default port
 	lobby_manager.close_peer()
-	lobby_manager.queue_free()
-	lobby.queue_free()
+	free_node(lobby_manager)
+	free_node(lobby)
 	Network.close_peer()
 	super()
 	Main.output("Closing lobby mode")

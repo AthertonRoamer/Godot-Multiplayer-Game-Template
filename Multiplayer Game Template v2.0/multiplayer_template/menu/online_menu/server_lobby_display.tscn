@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://multiplayer_template/menu/online_menu/server_lobby_display.gd" id="1_display"]
+
+[node name="ServerLobbyDisplay" type="Button"]
+alignment = 0
+script = ExtResource("1_display")
+
+[connection signal="pressed" from="." to="." method="_on_pressed"]

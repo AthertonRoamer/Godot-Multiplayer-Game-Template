@@ -11,8 +11,9 @@ func _init() -> void:
 
 func open() -> void:
 	upnp_manager = UPNPManager.new()
+	upnp_manager.name = "UPNPManager" #(named, so add_node can check it kept the name)
 	upnp_manager.upnp_bound_successfully.connect(_on_upnp_bound_successfully)
-	Main.main.add_child(upnp_manager, true)
+	add_node(upnp_manager)
 	super()
 	
 	Main.output("Opening upnp lobby mode")
@@ -20,7 +21,7 @@ func open() -> void:
 
 func close() -> void:
 	super()
-	upnp_manager.queue_free()
+	free_node(upnp_manager)
 	Main.output("Closing upnp lobby mode")
 
 

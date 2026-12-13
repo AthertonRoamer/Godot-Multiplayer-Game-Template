@@ -12,13 +12,13 @@
 [ext_resource type="Script" uid="uid://btxn2vsukni76" path="res://multiplayer_template/main/configuration/configuration.gd" id="8_2oxh0"]
 [ext_resource type="Script" uid="uid://dpf4etlm4xb7m" path="res://multiplayer_template/lobby_system/lobby_member/lobby_member.gd" id="8_7o07q"]
 [ext_resource type="Script" uid="uid://bpq6rwiimydr6" path="res://multiplayer_template/lobby_system/lobby_stats/lobby_stats_game.gd" id="8_vpcrk"]
-[ext_resource type="PackedScene" uid="uid://lirdavxh4cbu" path="res://multiplayer_template/menu/p2p_host_noray_menu/p2p_host_noray_menu.tscn" id="12_gjh7m"]
+[ext_resource type="PackedScene" path="res://multiplayer_template/menu/online_menu/online_menu.tscn" id="12_pfgp2"]
 
 [sub_resource type="Resource" id="Resource_2117q"]
 script = ExtResource("8_2oxh0")
-menu_scene = ExtResource("12_gjh7m")
+menu_scene = ExtResource("12_pfgp2")
 lobby_scene = ExtResource("3_sipkh")
-lobby_args = Array[String](["--mode lobby", "--debug-menu"])
+lobby_args = Array[String](["--mode lobby", "--debug-menu", "--headless"])
 game_scene = ExtResource("4_vpcrk")
 
 [node name="Main" type="Node" unique_id=1460359677]

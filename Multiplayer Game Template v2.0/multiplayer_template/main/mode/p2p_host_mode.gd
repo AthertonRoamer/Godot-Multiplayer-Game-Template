@@ -36,14 +36,14 @@ func open() -> void:
 	lobby.accepted_into_lobby.connect(_on_accepted_into_lobby)
 	lobby.received_external_address.connect(_on_lobby_external_address_received)
 	lobby.authority_acknowleged.connect(_on_authority_acknowleged)
-	Main.main.add_child(lobby, true)
+	add_node(lobby)
 	
 	lobby_manager = Main.main.lobby_manager_scene.instantiate()
 	lobby_manager.is_master = true
-	Main.main.add_child(lobby_manager, true)
+	add_node(lobby_manager)
 	
 	lobby_database = Main.main.lobby_database_scene.instantiate()
-	Main.main.add_child(lobby_database, true)
+	add_node(lobby_database)
 	lobby_database.data_changed.connect(_on_lobby_data_changed)
 	
 	my_member_data = Lobby.lobby_member_class.new()
@@ -54,9 +54,9 @@ func open() -> void:
 func close() -> void:
 	Network.close_peer()
 	
-	lobby.queue_free()
-	lobby_manager.queue_free()
-	lobby_database.queue_free()
+	free_node(lobby)
+	free_node(lobby_manager)
+	free_node(lobby_database)
 	
 	Network.port = Main.main.configuration.server_port #reset Network port to default
 	
@@ -104,7 +104,9 @@ func request_membership_in_lobby(member : LobbyMember) -> void:
 		
 		
 func _on_accepted_into_lobby() -> void:
-	pass
+	var me : LobbyMember = lobby.get_member_by_id(Main.main.multiplayer.get_unique_id())
+	if me != null:
+		my_member_data.name = me.name #the lobby may have numbered it ("Player 2") if the name was taken
 	
 	
 func _on_authority_acknowleged(member_has_authority : bool) -> void:

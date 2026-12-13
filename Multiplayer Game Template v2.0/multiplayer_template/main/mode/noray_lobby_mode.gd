@@ -11,9 +11,10 @@ func _init() -> void:
 
 func open() -> void:
 	noray_manager = NorayManager.new()
+	noray_manager.name = "NorayManager" #(named, so add_node can check it kept the name)
 	if Main.has_arg_option("--custom-noray-ip"):
 		noray_manager.custom_noray_server_ip = Main.get_arg_option_parameter("--custom-noray-ip")
-	Main.main.add_child(noray_manager, true)
+	add_node(noray_manager)
 	super()
 	
 	Main.output("Opening noray lobby mode")
@@ -21,7 +22,7 @@ func open() -> void:
 
 func close() -> void:
 	super()
-	noray_manager.queue_free()
+	free_node(noray_manager)
 	Main.output("Closing noray lobby mode")
 
 

@@ -30,6 +30,7 @@ text = "Enter Name:"
 [node name="LineEdit" type="LineEdit" parent="VBoxContainer/ManualNameInput" unique_id=1075746931]
 layout_mode = 2
 text = "Player"
+max_length = 20
 
 [node name="Host" type="Button" parent="VBoxContainer" unique_id=847688565]
 layout_mode = 2

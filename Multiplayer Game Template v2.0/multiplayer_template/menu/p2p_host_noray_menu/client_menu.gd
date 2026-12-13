@@ -36,7 +36,7 @@ func _on_join_noray_pressed() -> void:
 		
 		
 func _on_connection_failed() -> void:
-	$VBoxContainer/Connecting.text = "Connection Failed"
+	$VBoxContainer/Connecting.text = "Connection failed. " + Network.failure_reason if Network.failure_reason != "" else "Connection failed. Their game may be full or already in a match."
 	$VBoxContainer/JoinNoray.disabled = false
 	
 		

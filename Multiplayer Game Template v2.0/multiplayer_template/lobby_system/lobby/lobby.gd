@@ -111,6 +111,7 @@ func request_membership(member_dictionary : Dictionary) -> void:
 		new_member.id = multiplayer.get_remote_sender_id()
 		if not has_member_with_id(new_member.id):
 			if is_new_member_acceptable(new_member):
+				new_member.name = get_unique_member_name(new_member.name)
 				register_new_member(new_member)
 			else:
 				Main.output("Rejecting a peer who wanted to become a member")
@@ -119,6 +120,29 @@ func request_membership(member_dictionary : Dictionary) -> void:
 		
 func is_new_member_acceptable(_new_member : LobbyMember) -> bool:
 	return stats.current_member_count < stats.max_members
+
+
+func clean_member_name(requested : String) -> String:
+	var cleaned : String = requested.strip_edges().left(LobbyMember.MAX_NAME_LENGTH).strip_edges()
+	return cleaned if cleaned != "" else LobbyMember.DEFAULT_NAME
+
+
+##The name a joining member gets: the one they asked for, or with the lowest free number added if a member already has it
+##("Player", "Player 2", "Player 3"...). Numbers freed by members who left are used again. Case is ignored when comparing.
+func get_unique_member_name(requested : String) -> String:
+	var base : String = clean_member_name(requested)
+	var taken : Dictionary = {}
+	for member in members:
+		taken[member.name.to_lower()] = true
+	if not taken.has(base.to_lower()):
+		return base
+	var n : int = 2
+	while true:
+		var candidate : String = "%s %d" % [base, n] #the number is added to the whole name, even past the length limit (which is only there to stop pasted paragraphs)
+		if not taken.has(candidate.to_lower()):
+			return candidate
+		n += 1
+	return base #(not reached)
 	
 	
 func register_new_member(new_member : LobbyMember) -> void:
@@ -182,6 +206,8 @@ func update_remote_lobby_member_data(new_member_data : Array) -> void:
 			if absent:
 				Main.output("Member left: " + str(old_member.serialize_to_dictionary()))
 				member_left.emit(old_member)
+				if has_authority == false and members.size() > 0 and members[0].id == multiplayer.get_unique_id():
+					trigger_inquire_authority() #the member with authority may have left, and authority passes on to the first member
 		#for absent_member in absent_members:
 			#Main.output("Member left: " + str(absent_member.serialize_to_dictionary()))
 			#member_left.emit(absent_member)
@@ -252,6 +278,13 @@ func get_lobby_manager() -> LobbyManager: #this function should only be called o
 		return null
 
 
+func get_member_by_id(id : int) -> LobbyMember: #null if no member has that id
+	for member in members:
+		if member.id == id:
+			return member
+	return null
+
+
 func has_member_with_id(id : int) -> bool:
 	var has_member : bool = false
 	for member in members:
@@ -280,11 +313,34 @@ func request_begin_game() -> void:
 			trigger_begin_game()
 
 	
+var match_settings : Dictionary = {} ## what the host chose for the next match (any options your game needs). The master lobby sends it to every peer as the match begins
+
+
+func trigger_set_match_settings(settings : Dictionary) -> void: #from the host to the master lobby
+	if is_master:
+		match_settings = settings
+	else:
+		set_match_settings.rpc_id(1, settings)
+
+
+@rpc("reliable", "any_peer")
+func set_match_settings(settings : Dictionary) -> void:
+	if is_master and is_member_authority(multiplayer.get_remote_sender_id()):
+		match_settings = settings
+
+
+@rpc("reliable")
+func receive_match_settings(settings : Dictionary) -> void:
+	if not is_master:
+		match_settings = settings
+
+
 func trigger_begin_game() -> void:
 	if is_master:
 		if game_manager.in_game:
 			push_warning("trigger_begin_game() called on lobby while lobby is already in game")
 			return
+		receive_match_settings.rpc(match_settings) #(first: reliable messages arrive in order, so every peer has them before the game loads)
 		begin_game.rpc()
 	
 	
@@ -325,7 +381,7 @@ func trigger_end_game() -> void:
 	end_game.rpc()
 	
 
-@rpc("call_local")
+@rpc("call_local", "reliable")
 func end_game() -> void:
 	Main.output("Ending game")
 	game_manager.end_game()
