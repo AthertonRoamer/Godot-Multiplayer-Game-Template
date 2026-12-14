@@ -30,7 +30,10 @@ func _on_back_pressed():
 func _on_join_pressed():
 	var ip = ip_line_edit.text
 	if Main.mode is ClientMode:
-		(Main.mode as ClientMode).join_server(ip)
+		if Network.server_browser.found_servers.has(ip): #a server found on the LAN, which is always ENet
+			(Main.mode as ClientMode).join_server(ip, NetworkManager.Transport.ENET)
+		else:
+			(Main.mode as ClientMode).join_server(ip)
 		
 		
 func _on_ip_option_pressed(option : IPOption) -> void:

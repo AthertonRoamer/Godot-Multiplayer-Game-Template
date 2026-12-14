@@ -11,8 +11,8 @@ func initiate_noray_server() -> void:
 	setup_host_noray_connection_signals()
 	if await register_with_noray() != OK:
 		return
-	Network.initiate_enet_server()
-	
+	Network.initiate_enet_server() #Noray's NAT punching and relay are ENet only
+
 	
 	
 ##How long a joining client waits for Noray to answer (registering, then telling it where the host is) before it gives up. Noray says nothing at all
@@ -181,7 +181,7 @@ func _handle_connect(address: String, port: int) -> Error:
 		
 	# Connect to host
 	Network.port = port
-	Network.initiate_enet_client(address)
+	Network.initiate_enet_client(address) #Noray is ENet only
 	return OK
 	
 	

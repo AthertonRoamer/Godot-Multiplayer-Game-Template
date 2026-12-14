@@ -19,7 +19,7 @@ func _ready() -> void:
 	peer_disconnected.connect(_lobby_disconnected)
 	connected_to_server.connect(_connected_to_master_lobby_manager)
 	server_disconnected.connect(_server_disconected)
-	if is_master:
+	if is_master: #always ENet, whatever the game's transport: this link never leaves the machine
 		initiate_enet_server()
 	else:
 		connection_failed.connect(_on_connection_to_server_failed)
@@ -111,6 +111,46 @@ func submit_updated_lobby_data(data : Dictionary) -> void:
 		Main.main.mode.lobby_database.update_data_from_dictionary(data)
 		
 		
+##WebRTC signaling for a client joining this satellite's lobby, passed on by the master's SignalingCoordinator (the lobby process has no
+##socket of its own for it). The answers go back through relay_to_client.
+@rpc("reliable")
+func relay_to_lobby(peer_id : int, message : Dictionary) -> void:
+	if is_master:
+		return
+	var host : WebRTCHost = Network.webrtc_host
+	var type : String = message.get("type", "")
+	if not is_instance_valid(host):
+		if type == "join":
+			relay_to_client.rpc_id(1, peer_id, {"type": "refused", "reason": "That lobby doesn't take WebRTC connections"})
+		return
+	match type:
+		"join":
+			var reason : String = host.refusal_reason()
+			if reason != "":
+				relay_to_client.rpc_id(1, peer_id, {"type": "refused", "reason": reason})
+				return
+			relay_to_client.rpc_id(1, peer_id, {"type": "id", "id": peer_id}) #before accepting, so the client has its id before the offer
+			host.accept_peer(peer_id, _relay_to_client.bind(peer_id))
+		"leave":
+			host.drop_peer(peer_id)
+		_:
+			host.receive_signal(peer_id, message)
+
+
+##WebRTC signaling from this satellite's lobby to one of its clients, for the master's SignalingCoordinator to pass on.
+@rpc("reliable", "any_peer")
+func relay_to_client(peer_id : int, message : Dictionary) -> void:
+	if not is_master:
+		return
+	#(the mode is reached untyped, as elsewhere here: naming DedicatedServerMode, which names LobbyManager, makes a cyclic reference)
+	if Main.mode != null and "signaling_coordinator" in Main.mode and is_instance_valid(Main.mode.signaling_coordinator):
+		Main.mode.signaling_coordinator.send_from_lobby(multiplayer.get_remote_sender_id(), peer_id, message)
+
+
+func _relay_to_client(message : Dictionary, peer_id : int) -> void: #(message first, so accept_peer can bind the peer id)
+	relay_to_client.rpc_id(1, peer_id, message)
+
+
 @rpc("reliable")
 func request_lobby_data() -> void: #master requests updated lobby data from sattelite lobbies
 	if !is_master:

@@ -24,6 +24,8 @@ var _version_problem : String = "" #why the server turned this client away, show
 
 
 func _ready() -> void: #(before the holder opens this menu, so the first connection already uses a saved address)
+	if OS.has_feature("web"):
+		$VBoxContainer/NorayMenu.visible = false #Noray and P2P need ENet, which a browser can't use
 	var settings : ConfigFile = ConfigFile.new()
 	if settings.load(SETTINGS_PATH) == OK:
 		var saved_ip : String = settings.get_value("online", "server_ip", "")
@@ -118,7 +120,12 @@ func _player_name() -> String:
 
 func _server_ip() -> String:
 	var ip : String = _server_ip_input.text.strip_edges()
-	return ip if ip != "" else Main.main.configuration.server_ip
+	if ip != "":
+		return ip
+	var configuration : Configuration = Main.main.configuration
+	if OS.has_feature("web") and configuration.web_server_address != "":
+		return configuration.web_server_address
+	return configuration.server_ip
 
 
 func _on_lobby_selected(data : LobbyData) -> void:

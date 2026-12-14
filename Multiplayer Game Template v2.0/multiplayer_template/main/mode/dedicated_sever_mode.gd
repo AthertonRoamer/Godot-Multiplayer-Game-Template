@@ -4,6 +4,7 @@ extends Mode
 var lobby_manager : LobbyManager
 var lobby_database : LobbyDatabase
 var matchmaker : Matchmaker
+var signaling_coordinator : SignalingCoordinator #while serving over WebRTC
 
 func _init() -> void:
 	id = "server"
@@ -37,22 +38,40 @@ func close() -> void:
 
 
 func launch_server() -> void:
-	Network.initiate_enet_server()
-	
-	
+	_free_signaling_coordinator() #of a server launched before
+	Network.transport = Main.main.configuration.get_online_transport()
+	if Network.transport == NetworkManager.Transport.WEBRTC:
+		signaling_coordinator = SignalingCoordinator.new()
+		signaling_coordinator.name = "SignalingCoordinator"
+		signaling_coordinator.port = Network.signaling_port
+		signaling_coordinator.bind_ip = Network.bind_ip
+		add_node(signaling_coordinator)
+	Network.initiate_server()
+
+
 func launch_local_server() -> void:
+	_free_signaling_coordinator()
+	Network.transport = NetworkManager.Transport.ENET #LAN servers are always ENet
 	Network.server_browser.broadcast_data["type"] = "server"
-	Network.initiate_local_enet_server()
-	
-	
+	Network.initiate_local_server()
+
+
 func close_server() -> void:
+	_free_signaling_coordinator()
 	Network.close_peer()
 	Network.server_browser.stop_broadcast()
-	
-	
+
+
+func _free_signaling_coordinator() -> void:
+	free_node(signaling_coordinator)
+	signaling_coordinator = null
+
+
 func launch_lobby(extra_args : Array[String] = []) -> int: #returns the new lobby's port
 	return lobby_manager.launch_lobby(extra_args)
 	
 	
 func get_additional_lobby_args() -> Array[String]:
+	if Network.transport == NetworkManager.Transport.WEBRTC: #lobbies serve the way this server does
+		return ["--transport webrtc"]
 	return []

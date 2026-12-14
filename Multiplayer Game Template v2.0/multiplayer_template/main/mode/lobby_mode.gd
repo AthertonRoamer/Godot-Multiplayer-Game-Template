@@ -38,8 +38,11 @@ func close() -> void:
 func launch_server() -> void:
 	Network.port = lobby.stats.lobby_port
 	Network.max_clients = lobby.stats.max_members
-	Network.initiate_enet_server()
-	if lan_broadcast:
+	#WebRTC only when a WebRTC dedicated server launched this lobby (and said so): P2P and LAN lobbies are ENet, whatever the configuration says
+	var webrtc : bool = Main.get_arg_option_parameter("--transport").to_lower() == "webrtc"
+	Network.transport = NetworkManager.Transport.WEBRTC if webrtc else NetworkManager.Transport.ENET
+	Network.initiate_server()
+	if lan_broadcast and not webrtc:
 		Network.server_browser.broadcast_data["type"] = "lobby"
 		Network.server_browser.broadcast_data["port"] = Network.port
 		Network.server_browser.broadcast_data["server_name"] = lobby.stats.name

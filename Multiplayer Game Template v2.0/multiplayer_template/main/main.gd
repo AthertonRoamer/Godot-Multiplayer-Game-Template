@@ -34,7 +34,8 @@ static func parse_arguments() -> void:
 		arg_dictionary[arr[0]] = ""
 		if arr.size() > 1:
 			arg_dictionary[arr[0]] = arr[1]
-			
+	_parse_web_query()
+
 	var modes = {"lobby" : LobbyMode.new(), 
 			"upnp_lobby" : UPNPLobbyMode.new(),
 			"server" : DedicatedServerMode.new(), 
@@ -50,6 +51,21 @@ static func parse_arguments() -> void:
 		main.menu_scene = main.configuration.debug_menu_scene
 	if mode is DedicatedServerMode and DisplayServer.get_name() != "headless": #a server run in a window gets the debug menu, which has its controls
 		main.menu_scene = main.configuration.debug_menu_scene
+	if OS.has_feature("web"): #the debug menu's servers, LAN and P2P can't run in a browser
+		main.menu_scene = main.configuration.menu_scene
+
+
+##A browser has no command line, so a debug web build takes its arguments from the page's query string instead:
+##index.html?mode=client&join-server=127.0.0.1 is the same as --mode client --join-server 127.0.0.1.
+static func _parse_web_query() -> void:
+	if not OS.has_feature("web") or not OS.is_debug_build():
+		return
+	var query = JavaScriptBridge.eval("window.location.search", true)
+	if not query is String:
+		return
+	for pair : String in (query as String).trim_prefix("?").split("&", false):
+		var option : String = "--" + pair.get_slice("=", 0).uri_decode()
+		arg_dictionary[option] = pair.get_slice("=", 1).uri_decode() if pair.contains("=") else ""
 
 
 static func has_arg_option(option : String) -> bool:
@@ -91,6 +107,8 @@ func _ready() -> void:
 	matchmaker_scene = configuration.matchmaker_scene
 	
 	Network.port = configuration.server_port
+	Network.signaling_port = configuration.signaling_port
+	Network.stun_servers = configuration.stun_servers
 	Network.server_browser.listen_port = configuration.listen_port
 	Network.server_browser.broadcast_port = configuration.broadcast_port
 	

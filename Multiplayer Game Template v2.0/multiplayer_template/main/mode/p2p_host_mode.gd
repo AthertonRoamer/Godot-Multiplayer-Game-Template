@@ -91,7 +91,7 @@ func join_lobby(data : LobbyData, member_data : LobbyMember) -> void:
 		ip = "127.0.0.1"
 	Network.close_peer()
 	Network.port = data.stats.lobby_port
-	Network.initiate_enet_client(ip)
+	Network.initiate_enet_client(ip) #P2P hosting is ENet only
 	
 	
 func request_membership_in_lobby(member : LobbyMember) -> void:

@@ -7,6 +7,11 @@ extends Resource
 @export var server_ip : String = "159.89.237.170" #address of the dedicated server the online menu connects to
 @export var lobby_manager_port : int = 4000 #port that lobby manager on server/host uses to connect to sattelite lobby processes
 @export var starting_lobby_port : int = 5000 #each lobby hosts a game on a different port, starting here and incrementing per lobby
+@export_subgroup("Online Transport")
+@export var online_transport : NetworkManager.Transport = NetworkManager.Transport.ENET #how clients reach the dedicated server (LAN, Noray and P2P are always ENet); --transport webrtc|enet overrides it
+@export var signaling_port : int = 3000 #WebRTC: TCP port of the dedicated server's signaling coordinator (the ENet server uses UDP, and only one of them runs)
+@export var stun_servers : Array[String] = ["stun:stun.l.google.com:19302"] #WebRTC: lets a client behind a NAT learn the address the server can reach it on
+@export var web_server_address : String = "" #the server the web build's online menu connects to, if not server_ip. A page served over HTTPS can only open a wss:// URL
 @export_subgroup("LAN Server Browser")
 @export var listen_port : int = 3001
 @export var broadcast_port : int = 3002
@@ -44,6 +49,19 @@ extends Resource
 
 @export_group("Dynamic")
 @export var dynamic_config_script : Script #allows you to run code if necessary during config step
+
+
+##The transport for the dedicated server and its clients: online_transport, unless a --transport webrtc|enet argument says otherwise.
+##A web build is always WebRTC: a browser can't use ENet.
+func get_online_transport() -> NetworkManager.Transport:
+	if OS.has_feature("web"):
+		return NetworkManager.Transport.WEBRTC
+	match Main.get_arg_option_parameter("--transport").to_lower():
+		"webrtc":
+			return NetworkManager.Transport.WEBRTC
+		"enet":
+			return NetworkManager.Transport.ENET
+	return online_transport
 
 
 func configure(main : Main) -> void:

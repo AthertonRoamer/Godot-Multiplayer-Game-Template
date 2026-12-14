@@ -15,6 +15,7 @@ var matchmaker : Matchmaker
 
 var server_ip : String = ""
 var server_port : int = 3000
+var server_transport : NetworkManager.Transport = NetworkManager.Transport.ENET #how this client reached the server, to go back the same way
 
 var has_authority : bool = false
 var my_member_data : LobbyMember = LobbyMember.new()
@@ -23,6 +24,7 @@ var noray_manager : NorayManager
 
 var custom_noray_ip : String = ""
 
+var _created_test_lobby : bool = false #--create-lobby has been acted on
 var _pending_lobby_port : int = -1 #a lobby the server is starting for this client, which it joins as soon as the lobby shows up
 
 func _init() -> void:
@@ -48,7 +50,9 @@ func open() -> void:
 	
 	Main.output("Opening client mode") 
 	server_port = Network.port #save default port so we can put it back when we close the mode
-	
+	if Main.has_arg_option("--join-server"): #so a client can join without menu clicks (for testing, like the server's --launch-server)
+		join_server(Main.get_arg_option_parameter("--join-server"))
+
 	
 func close() -> void:
 	Network.close_peer()
@@ -70,18 +74,21 @@ func close() -> void:
 	super()
 	
 	
-func join_server(ip : String):
+##transport: a NetworkManager.Transport, or -1 for the configured online transport. A LAN server is always ENet.
+func join_server(ip : String, transport : int = -1):
 	state = CLIENT_STATE.CONNECTING_TO_SERVER
 	server_ip = ip #save server ip for later
+	server_transport = Main.main.configuration.get_online_transport() if transport == -1 else transport as NetworkManager.Transport
+	Network.transport = server_transport
 	_pending_lobby_port = -1 #a lobby asked of another server (or before reconnecting) must not be matched by port on this one
 	matchmaker.active = true #only the server has the lobby list, a lobby doesn't
-	Network.initiate_enet_client(ip)
+	Network.initiate_client(ip)
 
 
 func return_to_server() -> void:
 	Main.output("Attempting to join server")
 	Network.port = server_port
-	join_server(server_ip)
+	join_server(server_ip, server_transport)
 
 
 func create_lobby(lobby_name : String) -> void: #asks the server to start a lobby, and joins it once it is up
@@ -121,16 +128,8 @@ func direct_join_lobby(ip : String, port : int, member_data : LobbyMember = my_m
 	state = CLIENT_STATE.CONNECTING_TO_LOBBY
 	my_member_data = member_data
 	my_member_data.version = ProjectSettings.get_setting("application/config/version")
-	if ip == "server":
-		ip = server_ip
-	if ip == "":
-		ip = "127.0.0.1"
-	Network.close_peer()
-	server_port = Network.port #save server port for rejoining server later
-	Network.port = port
-	matchmaker.active = false
-	Network.initiate_enet_client(ip)
-	
+	_connect_to_lobby(ip, port)
+
 	
 func join_noray_lobby(game_id : String, member_data : LobbyMember = my_member_data) -> void:
 	Network.close_peer()
@@ -158,17 +157,28 @@ func join_lobby(data : LobbyData, member_data : LobbyMember = my_member_data) ->
 	state = CLIENT_STATE.CONNECTING_TO_LOBBY
 	my_member_data = member_data
 	my_member_data.version = ProjectSettings.get_setting("application/config/version")
-	var ip : String = data.stats.ip
+	_connect_to_lobby(data.stats.ip, data.stats.lobby_port)
+
+
+##ip as a lobby gives it: "server" for one of the server's lobbies, which this client reaches the way it reached the server. Over WebRTC that is
+##through the server's signaling coordinator, which passes the handshake on to the lobby. Any other lobby is ENet.
+func _connect_to_lobby(ip : String, port : int) -> void:
+	var through_server : bool = ip == "server" and server_transport == NetworkManager.Transport.WEBRTC
 	if ip == "server":
 		ip = server_ip
 	if ip == "":
 		ip = "127.0.0.1"
 	Network.close_peer()
 	server_port = Network.port #save server port for rejoining server later
-	Network.port = data.stats.lobby_port
+	Network.port = port
 	matchmaker.active = false
-	Network.initiate_enet_client(ip)
-	
+	if through_server:
+		Network.transport = NetworkManager.Transport.WEBRTC
+		Network.initiate_client(ip, WebRTCClient.lobby_target(port))
+	else:
+		Network.transport = NetworkManager.Transport.ENET
+		Network.initiate_client(Network.host_of(ip)) #(a server reached over WebRTC may be a ws:// URL)
+
 	
 func request_membership_in_lobby(member : LobbyMember) -> void:
 	if state == CLIENT_STATE.CONNECTED_TO_LOBBY:
@@ -208,6 +218,9 @@ func _on_connected_to_server() -> void:
 		CLIENT_STATE.CONNECTING_TO_SERVER:
 			state = CLIENT_STATE.CONNECTED_TO_SERVER
 			Main.output("Client mode connecting to server")
+			if Main.has_arg_option("--create-lobby") and not _created_test_lobby: #for testing without menu clicks: start a lobby and join it, once
+				_created_test_lobby = true
+				create_lobby(Main.get_arg_option_parameter("--create-lobby"))
 		CLIENT_STATE.CONNECTING_TO_LOBBY:
 			state = CLIENT_STATE.CONNECTED_TO_LOBBY
 			request_membership_in_lobby(my_member_data)
