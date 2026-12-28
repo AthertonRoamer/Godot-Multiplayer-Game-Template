@@ -56,7 +56,7 @@ func load_game() -> void:
 		add_child(game, true)
 	else:
 		push_warning("RollbackGameManager cannot load game because it does not have a game scene to load")
-	if Main.main.configuration.rollback_diagnostics and not lobby.is_master:
+	if Main.main.configuration.rollback_diagnostics and lobby.has_local_player():
 		diagnostics = RollbackDiagnostics.new()
 		add_child(diagnostics)
 	if not NetworkTime.is_initial_sync_done():
@@ -99,10 +99,12 @@ func end_game() -> void:
 
 
 func _schedule_start() -> void:
-	await _wait_for_members_synced()
+	if not lobby.single_player: #(the only clock is this one)
+		await _wait_for_members_synced()
 	if not in_game or not is_inside_tree():
 		return
-	var tick : int = NetworkTime.tick + Main.main.configuration.rollback_start_delay_ticks
+	var delay : int = 1 if lobby.single_player else Main.main.configuration.rollback_start_delay_ticks #the delay is for the message to reach everyone
+	var tick : int = NetworkTime.tick + delay
 	Main.output("Rollback: scheduling game start for tick %d (now %d)" % [tick, NetworkTime.tick])
 	_receive_start_tick.rpc(tick)
 

@@ -19,6 +19,7 @@ extends Resource
 @export_group("Menu")
 @export var use_debug_menu : bool = false
 @export var menu_scene : PackedScene #= preload("res://multiplayer_template/menu/p2p_host_noray_menu/p2p_host_noray_menu.tscn")
+@export var multiplayer_menu_scene : PackedScene #what the start menu opens for Multiplayer (when menu_scene is start_menu.tscn). Unset: the start menu only offers Single Player
 @export var debug_menu_scene : PackedScene = preload("res://multiplayer_template/menu/debug_menu/debug_menu.tscn")
 
 @export_group("Lobby")

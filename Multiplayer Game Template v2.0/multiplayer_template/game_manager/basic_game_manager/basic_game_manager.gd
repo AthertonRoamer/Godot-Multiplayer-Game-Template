@@ -22,12 +22,12 @@ func _ready() -> void:
 	game_scene = Main.main.configuration.game_scene
 
 func load_game() -> void:
-	super()
 	if game_scene != null:
 		game = game_scene.instantiate()
 		add_child(game, true)
 	else:
 		push_warning("BasicGameManager cannot load game because it does not have a game scene to load")
+	super() #last, because it reports the game as loaded: in single player the lobby starts the game right then
 
 
 func start_game() -> void:

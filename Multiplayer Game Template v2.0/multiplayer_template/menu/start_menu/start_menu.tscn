@@ -1,0 +1,133 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://multiplayer_template/menu/start_menu/start_menu.gd" id="1_root"]
+[ext_resource type="Script" path="res://multiplayer_template/menu/sub_menu/sub_menu_holder.gd" id="2_holder"]
+[ext_resource type="Script" path="res://multiplayer_template/menu/sub_menu/sub_menu.gd" id="3_sub"]
+[ext_resource type="Script" path="res://multiplayer_template/menu/start_menu/single_player_menu.gd" id="4_single"]
+[ext_resource type="Script" path="res://multiplayer_template/menu/p2p_host_noray_menu/version_label.gd" id="5_version"]
+
+[node name="StartMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_root")
+
+[node name="Start" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="ColorRect" type="ColorRect" parent="Start"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.3372549, 0.37254903, 0.4627451, 1)
+
+[node name="SubMenuHolder" type="Control" parent="Start"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -196.0
+offset_top = -60.0
+offset_right = 196.0
+offset_bottom = 60.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("2_holder")
+
+[node name="ModeSelectMenu" type="Control" parent="Start/SubMenuHolder"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("3_sub")
+
+[node name="VBoxContainer" type="VBoxContainer" parent="Start/SubMenuHolder/ModeSelectMenu"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="SinglePlayer" type="Button" parent="Start/SubMenuHolder/ModeSelectMenu/VBoxContainer"]
+layout_mode = 2
+text = "Single Player"
+
+[node name="Multiplayer" type="Button" parent="Start/SubMenuHolder/ModeSelectMenu/VBoxContainer"]
+layout_mode = 2
+text = "Multiplayer"
+
+[node name="SinglePlayerMenu" type="Control" parent="Start/SubMenuHolder"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("4_single")
+auto_start = true
+menu_name = "single_player"
+
+[node name="VBoxContainer" type="VBoxContainer" parent="Start/SubMenuHolder/SinglePlayerMenu"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Start" type="Button" parent="Start/SubMenuHolder/SinglePlayerMenu/VBoxContainer"]
+layout_mode = 2
+text = "Start"
+
+[node name="Back" type="Button" parent="Start/SubMenuHolder/SinglePlayerMenu/VBoxContainer"]
+layout_mode = 2
+text = "Back"
+
+[node name="VersionLabel" type="Label" parent="Start"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -207.0
+offset_top = -49.0
+offset_right = -51.0
+offset_bottom = -3.0
+grow_horizontal = 0
+grow_vertical = 0
+script = ExtResource("5_version")
+
+[node name="Back" type="Button" parent="."]
+visible = false
+layout_mode = 0
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 160.0
+offset_bottom = 52.0
+text = "Back"
+
+[connection signal="pressed" from="Start/SubMenuHolder/ModeSelectMenu/VBoxContainer/SinglePlayer" to="." method="_on_single_player_pressed"]
+[connection signal="pressed" from="Start/SubMenuHolder/ModeSelectMenu/VBoxContainer/Multiplayer" to="." method="_open_multiplayer_menu"]
+[connection signal="pressed" from="Start/SubMenuHolder/SinglePlayerMenu/VBoxContainer/Start" to="Start/SubMenuHolder/SinglePlayerMenu" method="_on_start_pressed"]
+[connection signal="pressed" from="Start/SubMenuHolder/SinglePlayerMenu/VBoxContainer/Back" to="Start/SubMenuHolder/SinglePlayerMenu" method="_on_back_pressed"]
+[connection signal="pressed" from="Back" to="." method="_on_back_pressed"]

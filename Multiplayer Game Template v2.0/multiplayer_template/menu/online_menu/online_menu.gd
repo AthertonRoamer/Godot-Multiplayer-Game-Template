@@ -24,6 +24,11 @@ func _process(_delta : float) -> void: #the way back only shows on the Noray men
 	_back_to_online.visible = on_first_screen
 
 
+##Whether the start menu may show its Back button: only over the lobby browser, not in a lobby, a match or the Noray menu.
+func is_on_first_screen() -> bool:
+	return visible and _online.visible and _browser.open
+
+
 func _on_game_starting() -> void:
 	visible = false
 

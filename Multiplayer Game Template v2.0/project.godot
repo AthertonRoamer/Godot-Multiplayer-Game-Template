@@ -49,6 +49,7 @@ folder_colors={
 
 time/tickrate=60
 time/sync_to_physics=false
+time/suppress_offline_peer_warning=true
 
 [rendering]
 

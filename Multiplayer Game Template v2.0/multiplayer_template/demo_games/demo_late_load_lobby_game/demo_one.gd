@@ -9,7 +9,7 @@ func _ready() -> void:
 	if get_parent() is GameManager:
 		for member in get_parent().lobby.members:
 			load_player(member)
-		if get_parent().lobby.is_master:
+		if not get_parent().lobby.has_local_player(): #the lobby process has nobody to show the game to
 			visible = false
 			$"CanvasLayer/Quit Game".visible = false
 

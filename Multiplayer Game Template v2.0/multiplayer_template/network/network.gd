@@ -172,6 +172,17 @@ func initiate_enet_client(ip : String) -> void:
 	Main.output("Created client at ip: " + ip + ", port: " + str(port))
 
 
+##Single player: no connection at all. This peer counts as the server (id 1), and RPCs only ever run here.
+func initiate_offline() -> void:
+	close_peer()
+	is_server = true
+	peer = OfflineMultiplayerPeer.new()
+	multiplayer.multiplayer_peer = peer
+	if scope == Scope.Global:
+		NetworkTime.start() #netfox starts its clock by itself on a real server only, and rollback games need it
+	Main.output("Playing offline")
+
+
 ##A WebRTC server: a SignalingCoordinator (on the dedicated server) sends it the clients that want to connect, and webrtc_host makes the connections.
 func initiate_webrtc_server() -> void:
 	close_peer()

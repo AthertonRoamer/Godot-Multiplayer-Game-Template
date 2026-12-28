@@ -19,7 +19,7 @@ func _ready() -> void:
 		var lobby : Lobby = get_parent().lobby
 		spawner.setup(lobby)
 		spawner.spawn_all()
-		if lobby.is_master: #the lobby process is a headless referee, it only simulates
+		if not lobby.has_local_player(): #the lobby process is a headless referee, it only simulates
 			#visible = false
 			$"CanvasLayer/Quit Game".visible = false
 	$ProjectileManager.lag_compensator = $LagCompensator

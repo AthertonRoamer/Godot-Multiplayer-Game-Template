@@ -42,6 +42,7 @@ static func parse_arguments() -> void:
 			"client" : ClientMode.new(), 
 			"P2PHostMode" : P2PHostMode.new(),
 			"noray_lobby" : NorayLobbyMode.new(),
+			"single_player" : SinglePlayerMode.new(),
 			}
 	
 	var mode_parameter : String = get_arg_option_parameter("--mode")

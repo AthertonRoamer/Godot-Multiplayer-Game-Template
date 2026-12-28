@@ -16,6 +16,7 @@ signal member_left(old_member : LobbyMember)
 var stats : LobbyStatsNoray = LobbyStatsNoray.new()
 var members : Array[LobbyMember] = []
 var is_master : bool = false #the master lobby is the node on the lobby process of the server, the other lobby nodes are on the clients
+var single_player : bool = false #this lobby is the master, but the player is here too: see SinglePlayerMode. Set before the lobby enters the tree
 var locked : bool = false:
 	set(b):
 		if b != locked:
@@ -54,7 +55,7 @@ func _ready() -> void:
 	Network.server_disconnected.connect(_on_server_disconnected)
 
 	stats.changed.connect(_on_stats_changed)
-	if is_master:
+	if is_master and not single_player: #(single player has nothing to launch)
 		@warning_ignore("redundant_await")
 		await (Main.mode as LobbyMode).launch_server()
 		
@@ -81,7 +82,9 @@ func serialize_to_lobby_data_dictionary() -> Dictionary:
 	
 	
 func _on_stats_changed() -> void:
-	if is_master:
+	if single_player: #there is no lobby manager or client to tell
+		stats_updated.emit()
+	elif is_master:
 		if get_lobby_manager():
 			get_lobby_manager().submit_update()
 		Main.output("Submitting stats update")
@@ -155,6 +158,23 @@ func register_new_member(new_member : LobbyMember) -> void:
 	Main.output("Registering new member")
 	
 	
+##Single player: the local player joins its own lobby directly, with authority, instead of asking a master lobby over the network.
+func add_local_member(member : LobbyMember) -> void:
+	member.id = multiplayer.get_unique_id()
+	member.name = clean_member_name(member.name)
+	members.append(member)
+	stats.current_member_count = members.size()
+	member_joined.emit(member)
+	has_authority = true
+	authority_acknowleged.emit(true)
+	accepted_into_lobby.emit()
+
+
+##Whether somebody plays on this peer: true on clients and in single player, false on a lobby process, which only referees.
+func has_local_player() -> bool:
+	return single_player or not is_master
+
+
 @rpc("reliable")
 func alert_accpetance() -> void:
 	if not is_master:
@@ -370,7 +390,7 @@ func trigger_request_end_game() -> void: #from client to server
 	request_end_game.rpc_id(1)
 
 
-@rpc("reliable", "any_peer")
+@rpc("reliable", "any_peer", "call_local")
 func request_end_game() -> void:
 	if is_master:
 		if is_member_authority(multiplayer.get_remote_sender_id()):

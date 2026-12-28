@@ -6,6 +6,13 @@ Main is main scene <br>
 Main opens the initial mode<br>
 The mode loads the nodes necessary for that mode<br>
 <br>
+Single Player:<br>
+    The start menu (menu/start_menu) offers Single Player and Multiplayer. Multiplayer opens the configuration's multiplayer_menu_scene; leave it unset to only offer Single Player <br>
+    SinglePlayerMode runs the lobby, the game manager and the game in one process, with no server or connection. The local player is the lobby's only member <br>
+    auto_start on the SinglePlayerMenu node: on, Single Player starts the game at once; off, it opens a page with Start and Back <br>
+    A game can check lobby.single_player, or lobby.has_local_player() (false only on a lobby process, which nobody plays on) <br>
+    --mode single_player starts straight into the game <br>
+<br>
 Connection Sequence:<br>
     Dedicated server opens:<br>
         Has a node in charge of managing all lobbies: LobbyManager<br>
