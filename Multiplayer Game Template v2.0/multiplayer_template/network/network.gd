@@ -39,6 +39,7 @@ var webrtc_host : WebRTCHost #while this is a WebRTC server: makes the connectio
 var webrtc_client : WebRTCClient #while this is a WebRTC client: does the handshake with the server
 
 var _connecting : bool = false #a client connection is under way and hasn't connected or failed yet, so it reports one result only
+var _page_hide_callback : JavaScriptObject #web: kept here, because JavaScriptBridge drops a callback nothing holds on to
 
 var peer : MultiplayerPeer
 var is_server : bool = false
@@ -75,8 +76,17 @@ func _ready():
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	multiplayer.server_disconnected.connect(_on_server_disconnected)
+	if OS.has_feature("web") and scope == Scope.Global:
+		#A closed tab never tells Godot it is quitting, so its WebRTC connections would only time out (about 30 seconds) and the
+		#other players would keep seeing it. Closing them as the page goes away tells the other side at once.
+		_page_hide_callback = JavaScriptBridge.create_callback(_on_page_hide)
+		JavaScriptBridge.get_interface("window").addEventListener("pagehide", _page_hide_callback)
 	
 	
+func _on_page_hide(_args : Array) -> void:
+	close_peer()
+
+
 func _exit_tree() -> void:
 	close_peer()
 	
