@@ -8,9 +8,8 @@ var listen_port : int = 3001
 var broadcast_port : int = 3002
 
 var listener : PacketPeerUDP
-var broadcaster : PacketPeerUDP
+var broadcasters : Array[PacketPeerUDP] = [] #one for each network this device is on
 
-var broadcast_address := "127.0.0.255"
 var broadcast_timer : Timer
 var broadcast_data : Dictionary
 
@@ -47,18 +46,26 @@ func start_listening():
 	
 	
 func start_broadcast():
-	broadcaster = PacketPeerUDP.new()
-	broadcaster.set_broadcast_enabled(true)
-	var ok = broadcaster.bind(broadcast_port)
-	broadcast_address = get_broadcast_address()
-	broadcaster.set_dest_address(broadcast_address, listen_port)
+	broadcasters.clear()
+	#255.255.255.255 reaches the whole local network whatever its subnet size. It only goes out of one network adapter, the one the socket is
+	#bound to, so each adapter gets its own socket
+	var broadcast_address : String = "127.0.0.255" if same_device_only else "255.255.255.255"
+	if same_device_only:
+		Main.output("IMPORTANT: Broadcaster set to only work on one device")
+	for local_address in get_local_addresses():
+		var broadcaster : PacketPeerUDP = PacketPeerUDP.new()
+		broadcaster.set_broadcast_enabled(true)
+		if broadcaster.bind(broadcast_port, local_address) != OK:
+			Main.output("Failed to bind broadcaster to broadcast port on " + local_address)
+			continue
+		broadcaster.set_dest_address(broadcast_address, listen_port)
+		broadcasters.append(broadcaster)
+		Main.output("Broadcasting from " + local_address + ":" + str(broadcast_port) + " to " + broadcast_address + ":" + str(listen_port))
 	
-	if ok != OK:
+	if broadcasters.is_empty():
 		Main.output("Failed to bind broadcaster to broadcast port")
 		broadcast_failed.emit()
 		return
-		
-	Main.output("Bound broadcaster to broadcast Port: " + str(broadcast_port) + " successfully!")
 	$BroadcastTimer.start()
 	
 	
@@ -71,14 +78,15 @@ func stop_listening(): #this function may be called even if not listening
 	
 func stop_broadcast(): #this function may be called even if not broadcasting
 	$BroadcastTimer.stop()
-	broadcaster = null
+	broadcasters.clear()
 	Main.output("Ended broadcast")
 	
 
 func _on_broadcast_timer_timeout():
 	var json_data = JSON.stringify(broadcast_data)
 	var packet = json_data.to_ascii_buffer()
-	broadcaster.put_packet(packet)
+	for broadcaster in broadcasters:
+		broadcaster.put_packet(packet)
 	
 	
 func _exit_tree():
@@ -86,28 +94,20 @@ func _exit_tree():
 	stop_listening()
 	
 	
-func get_broadcast_address() -> String:
-	var address : String = "127.0.0.1"
-	#Main.output(str(IP.get_local_interfaces()))
-	for interface in IP.get_local_interfaces():
-		if interface.has("friendly") and interface.has("addresses"):
-			if interface.friendly == "Wi-Fi":
-				var addresses = interface.addresses
-				address = str(addresses[addresses.size() - 1])
-	#Main.output("Address: " + addr_to_broadcast_addr(address))
-	if same_device_only:
-		Main.output("IMPORTANT: Broadcaster set to only work on one device")
-		return "127.0.0.255"
-	return addr_to_broadcast_addr(address)
-	
-	
-#replaces the last number in an ip address with 255
-func addr_to_broadcast_addr(address : String) -> String:
-	var parts = address.rsplit(".")
-	if parts.size() >= 3:
-		return parts[0] + "." + parts[1] + "." + parts[2] + ".255"
-	else:
-		return "127.0.0.255"
-	
-	
- 
+#the IPv4 address this device has on each network it is on
+func get_local_addresses() -> Array[String]:
+	var addresses : Array[String] = []
+	var link_local : Array[String] = [] #169.254.x.x: an adapter that got no address from a router, which usually means it isn't connected
+	if not same_device_only:
+		for address in IP.get_local_addresses():
+			if address.contains(":") or address.begins_with("127."): #IPv6 has no broadcast, and loopback never leaves this device
+				continue
+			if address.begins_with("169.254."):
+				link_local.append(address)
+			else:
+				addresses.append(address)
+	if addresses.is_empty():
+		addresses = link_local
+	if addresses.is_empty():
+		addresses.append("127.0.0.1")
+	return addresses
