@@ -18,5 +18,5 @@ static func identity() -> String: #what a client says it is, and what the server
 ##What a player sees when the other side runs another game, or another version of this one.
 static func mismatch_text(server_game : String, server_version : String, my_game : String = game_name(), my_version : String = game_version()) -> String:
 	if server_game != my_game:
-		return "That server is for a different game (%s)" % server_game
+		return "This server is for \"%s\", not \"%s\"" % [server_game.left(80), my_game.left(80)]
 	return "You have %s, the server needs %s" % [my_version, server_version]

@@ -19,6 +19,7 @@ enum Busy {NO, ASKING, JOINING, STARTING} #what this screen is waiting for, if a
 
 var _custom_address : String = "" #the custom server the player chose, or "" on the default one
 var _version_problem : String = "" #why the server turned this client away
+var _is_other_game : bool = false #it did so because it is for another game, not another version of this one
 var _server_silent : bool = false #connected, but the server doesn't know the new menu's messages
 var _busy : Busy = Busy.NO
 var _slot_held : bool = false #it is this player's turn in the lobby queue, and the Create Lobby popup is open for them
@@ -160,6 +161,7 @@ func _on_connect_timeout() -> void: #the network layer may take far longer to gi
 
 func _on_game_refused(server_game : String, server_version : String) -> void:
 	_version_problem = GameVersion.mismatch_text(server_game, server_version)
+	_is_other_game = server_game != GameVersion.game_name()
 	_update.call_deferred() #(ClientMode hears of it too, and its state has to be up to date)
 
 
@@ -356,10 +358,13 @@ func _update() -> void:
 				_status.text = "Connected to server" if _custom_address == "" else "Server: " + _custom_address
 		ClientMode.CLIENT_STATE.NOT_CONNECTED:
 			failed = _version_problem == ""
-			_status.text = "Failed to connect" if failed else _version_problem
+			_status.text = "Failed to connect" if failed else "Not connected"
 		_:
 			_status.text = "Joining..."
 	_retry.visible = failed
+	%Warning.visible = _version_problem != ""
+	%WarningTitle.text = "Wrong game" if _is_other_game else "Wrong version"
+	%WarningText.text = _version_problem
 	var ready_to_play : bool = _is_usable() and _busy == Busy.NO
 	var place : int = _service().queue_place if _is_usable() else 0
 	_create.disabled = not ready_to_play or place > 0

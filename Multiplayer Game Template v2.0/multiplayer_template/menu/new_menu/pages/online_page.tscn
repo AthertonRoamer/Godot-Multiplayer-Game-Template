@@ -43,6 +43,28 @@ text = "Not connected"
 horizontal_alignment = 1
 autowrap_mode = 3
 
+[node name="Warning" type="PanelContainer" parent="VBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="VBox/Warning"]
+layout_mode = 2
+
+[node name="WarningTitle" type="Label" parent="VBox/Warning/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.55, 0.45, 1)
+theme_override_font_sizes/font_size = 24
+text = "Wrong game"
+horizontal_alignment = 1
+
+[node name="WarningText" type="Label" parent="VBox/Warning/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+horizontal_alignment = 1
+autowrap_mode = 3
+
 [node name="Retry" type="Button" parent="VBox"]
 unique_name_in_owner = true
 visible = false
