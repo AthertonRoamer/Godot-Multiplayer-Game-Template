@@ -39,6 +39,7 @@ extends Resource
 @export var max_players_limit : int = 10 #the most players a lobby can be created for
 @export var max_server_lobbies : int = 3 #how many lobbies a dedicated server runs at once (about 350 MB of RAM each)
 @export var empty_lobby_timeout : float = 60.0 #seconds a new lobby waits for its first member before its process closes. Once it has had one, it closes as soon as it is empty. 0 or less: never
+@export var lobby_queue_hold_time : float = 30.0 #seconds the first player in the lobby queue has to create their lobby before the slot passes on
 @export var join_code_length : int = 6
 @export var join_code_retry_time : float = 1.0 #seconds a player has to wait between tries at Join by Code, so codes can't be guessed quickly
 @export var max_chat_length : int = 200

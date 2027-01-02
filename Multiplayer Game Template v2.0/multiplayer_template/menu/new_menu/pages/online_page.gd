@@ -21,6 +21,7 @@ var _custom_address : String = "" #the custom server the player chose, or "" on 
 var _version_problem : String = "" #why the server turned this client away
 var _server_silent : bool = false #connected, but the server doesn't know the new menu's messages
 var _busy : Busy = Busy.NO
+var _slot_held : bool = false #it is this player's turn in the lobby queue, and the Create Lobby popup is open for them
 var _rows : Dictionary = {} #lobby id -> LobbyRow
 var _connect_timer : Timer = Timer.new() #a server that can't be reached
 var _wait_timer : Timer = Timer.new() #an answer, or a lobby, that never comes
@@ -86,6 +87,8 @@ func _default_address() -> String:
 
 ##Connects to a custom server, or to the default one with "".
 func _connect_to(address : String) -> void:
+	_slot_held = false
+	_create_popup.close_popup()
 	_custom_address = "" if address == _default_address() else address
 	_version_problem = ""
 	_server_silent = false
@@ -143,6 +146,9 @@ func _say_hello() -> void:
 func _on_server_disconnected() -> void:
 	if _busy in [Busy.ASKING, Busy.STARTING]:
 		_set_busy(Busy.NO)
+	if _slot_held: #(the server gives the slot to the next player)
+		_slot_held = false
+		_create_popup.close_popup()
 	_update()
 
 
@@ -159,6 +165,7 @@ func _on_game_refused(server_game : String, server_version : String) -> void:
 
 func _on_info_changed() -> void:
 	_server_silent = false
+	_update_held_slot()
 	_update()
 
 
@@ -232,7 +239,34 @@ func _on_join_by_code_pressed() -> void:
 
 func _on_create_pressed() -> void:
 	_show_notice("")
+	if _service().free_lobbies == 0:
+		_service().join_queue()
+		return
 	_create_popup.open_popup()
+
+
+func _on_leave_queue_pressed() -> void: #the button, or Cancel in the popup when it's this player's turn
+	_slot_held = false
+	if _is_usable():
+		_service().leave_queue()
+
+
+func _update_held_slot() -> void:
+	var is_held : bool = _service().offer_time > 0.0
+	if is_held and _busy in [Busy.NO, Busy.ASKING]:
+		_server_popup.close_popup()
+		_create_popup.open_for_held_slot(_service().offer_time)
+	elif _slot_held and not is_held and _busy != Busy.STARTING: #not created in time
+		_create_popup.close_popup()
+		_show_notice("Your turn has passed to the next player in line")
+	_slot_held = is_held
+
+
+static func _ordinal(number : int) -> String: #1st, 2nd, 3rd, 4th, 11th, 21st
+	var ending : String = "th"
+	if number / 10 % 10 != 1:
+		ending = {1: "st", 2: "nd", 3: "rd"}.get(number % 10, "th")
+	return str(number) + ending
 
 
 func _on_create_confirmed(lobby_name : String, max_players : int, is_public : bool) -> void:
@@ -255,6 +289,8 @@ func _on_joinable(port : int, code : String) -> void:
 
 
 func _enter(port : int, how : Dictionary = {}) -> void:
+	_create_popup.close_popup()
+	_slot_held = false
 	_set_busy(Busy.JOINING)
 	_mode().my_member_data.name = PlayerNameBox.get_player_name()
 	_mode().join_through_session("server", port, how)
@@ -325,10 +361,19 @@ func _update() -> void:
 			_status.text = "Joining..."
 	_retry.visible = failed
 	var ready_to_play : bool = _is_usable() and _busy == Busy.NO
-	_create.disabled = not ready_to_play or _service().free_lobbies == 0
+	var place : int = _service().queue_place if _is_usable() else 0
+	_create.disabled = not ready_to_play or place > 0
 	_create.text = "Create Lobby"
-	if _is_usable():
+	if place > 0:
+		_create.text = _ordinal(place) + " in line"
+	elif _is_usable() and _service().free_lobbies == 0 and not _slot_held:
+		_create.text = "Queue to Create Lobby   (0 of %d slots free)" % _service().total_lobbies
+	elif _is_usable():
 		_create.text += "   (%d of %d slots free)" % [_service().free_lobbies, _service().total_lobbies]
+	%QueuePanel.visible = place > 0
+	%QueuePlace.text = "You're %s in line" % _ordinal(place)
+	%QueueDetail.text = "%s waiting. Create Lobby opens by itself when it's your turn." % (
+			"1 player" if _service().queue_length == 1 else "%d players" % _service().queue_length) if place > 0 else ""
 	_refresh.disabled = not ready_to_play
 	_join_by_code.disabled = not ready_to_play
 	%ChangeServer.disabled = _busy != Busy.NO

@@ -50,6 +50,13 @@ theme_override_font_sizes/font_size = 24
 text = "Create Lobby"
 horizontal_alignment = 1
 
+[node name="TimeLeft" type="Label" parent="Center/Panel/Margin/VBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.85, 0.5, 1)
+horizontal_alignment = 1
+
 [node name="NameLabel" type="Label" parent="Center/Panel/Margin/VBox"]
 layout_mode = 2
 text = "Lobby name"
@@ -103,6 +110,6 @@ layout_mode = 2
 size_flags_horizontal = 3
 text = "Create"
 
-[connection signal="pressed" from="Center/Panel/Margin/VBox/Buttons/Cancel" to="." method="close_popup"]
+[connection signal="pressed" from="Center/Panel/Margin/VBox/Buttons/Cancel" to="." method="cancel"]
 [connection signal="pressed" from="Center/Panel/Margin/VBox/Buttons/Create" to="." method="_on_create_pressed"]
 [connection signal="text_submitted" from="Center/Panel/Margin/VBox/LobbyName" to="." method="_on_create_pressed" unbinds=1]
