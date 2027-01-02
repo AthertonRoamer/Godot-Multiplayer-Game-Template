@@ -6,7 +6,11 @@ Main is main scene <br>
 Main opens the initial mode<br>
 The mode loads the nodes necessary for that mode<br>
 <br>
-Single Player:<br>
+Menus:<br>
+    The game opens the new menu (menu/new_menu), which follows menu-design.md and is being built in stages. Turn use_new_menu off in the configuration to open the old one (menu_scene) <br>
+    Menu and lobby limits and timers are in the configuration, under Lobby > Limits and Timers <br>
+<br>
+Single Player (old menu; the new menu uses single_player_autoplay in the configuration instead of auto_start):<br>
     The start menu (menu/start_menu) offers Single Player and Multiplayer. Multiplayer opens the configuration's multiplayer_menu_scene; leave it unset to only offer Single Player <br>
     SinglePlayerMode runs the lobby, the game manager and the game in one process, with no server or connection. The local player is the lobby's only member <br>
     auto_start on the SinglePlayerMenu node: on, Single Player starts the game at once; off, it opens a page with Start and Back <br>

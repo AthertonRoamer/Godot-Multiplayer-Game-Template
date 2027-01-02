@@ -1,0 +1,143 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://multiplayer_template/menu/new_menu/pages/online_page.gd" id="1"]
+[ext_resource type="Script" path="res://multiplayer_template/menu/new_menu/player_name_box.gd" id="2"]
+[ext_resource type="PackedScene" path="res://multiplayer_template/menu/new_menu/popups/create_lobby_popup.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://multiplayer_template/menu/new_menu/popups/change_server_popup.tscn" id="4"]
+
+[node name="OnlinePage" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+menu_name = "online"
+back_to = "play"
+
+[node name="VBox" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.5
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -300.0
+offset_top = 24.0
+offset_right = 300.0
+offset_bottom = -24.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 32
+horizontal_alignment = 1
+text = "Online"
+
+[node name="Status" type="Label" parent="VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Not connected"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Retry" type="Button" parent="VBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Retry"
+
+[node name="NameRow" type="HBoxContainer" parent="VBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Label" type="Label" parent="VBox/NameRow"]
+layout_mode = 2
+text = "Your name"
+
+[node name="PlayerName" type="LineEdit" parent="VBox/NameRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+script = ExtResource("2")
+
+[node name="CreateLobby" type="Button" parent="VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Create Lobby"
+
+[node name="CodeRow" type="HBoxContainer" parent="VBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Code" type="LineEdit" parent="VBox/CodeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Join code"
+
+[node name="JoinByCode" type="Button" parent="VBox/CodeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+disabled = true
+text = "Join by Code"
+
+[node name="ListHeader" type="HBoxContainer" parent="VBox"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="VBox/ListHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Lobbies"
+
+[node name="Refresh" type="Button" parent="VBox/ListHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+disabled = true
+text = "Refresh"
+
+[node name="ListPanel" type="PanelContainer" parent="VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Scroll" type="ScrollContainer" parent="VBox/ListPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="LobbyList" type="VBoxContainer" parent="VBox/ListPanel/Scroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Empty" type="Label" parent="VBox/ListPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "No lobbies yet"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ChangeServer" type="Button" parent="VBox"]
+layout_mode = 2
+text = "Change Server"
+
+[node name="Back" type="Button" parent="VBox"]
+custom_minimum_size = Vector2(200, 0)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Back"
+
+[node name="CreateLobbyPopup" parent="." instance=ExtResource("3")]
+visible = false
+layout_mode = 1
+
+[node name="ChangeServerPopup" parent="." instance=ExtResource("4")]
+visible = false
+layout_mode = 1
+
+[connection signal="pressed" from="VBox/CreateLobby" to="CreateLobbyPopup" method="open_popup"]
+[connection signal="pressed" from="VBox/ChangeServer" to="ChangeServerPopup" method="open_popup"]
+[connection signal="pressed" from="VBox/Back" to="." method="go_back"]

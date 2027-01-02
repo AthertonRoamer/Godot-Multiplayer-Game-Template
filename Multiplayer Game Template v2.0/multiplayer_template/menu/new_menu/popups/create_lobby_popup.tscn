@@ -1,0 +1,107 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://multiplayer_template/menu/new_menu/popups/create_lobby_popup.gd" id="1"]
+
+[node name="CreateLobbyPopup" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="Dim" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.55)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="PanelContainer" parent="Center"]
+theme_type_variation = &"PopupBox"
+custom_minimum_size = Vector2(420, 0)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="Center/Panel"]
+layout_mode = 2
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 20
+
+[node name="VBox" type="VBoxContainer" parent="Center/Panel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="Center/Panel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "Create Lobby"
+horizontal_alignment = 1
+
+[node name="NameLabel" type="Label" parent="Center/Panel/Margin/VBox"]
+layout_mode = 2
+text = "Lobby name"
+
+[node name="LobbyName" type="LineEdit" parent="Center/Panel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+max_length = 24
+
+[node name="PlayersRow" type="HBoxContainer" parent="Center/Panel/Margin/VBox"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Center/Panel/Margin/VBox/PlayersRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Max players"
+
+[node name="MaxPlayers" type="SpinBox" parent="Center/Panel/Margin/VBox/PlayersRow"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 2.0
+max_value = 10.0
+value = 10.0
+alignment = 1
+
+[node name="PublicRow" type="HBoxContainer" parent="Center/Panel/Margin/VBox"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Center/Panel/Margin/VBox/PublicRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Public (shown in the lobby list)"
+
+[node name="Public" type="CheckButton" parent="Center/Panel/Margin/VBox/PublicRow"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+
+[node name="Buttons" type="HBoxContainer" parent="Center/Panel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Cancel" type="Button" parent="Center/Panel/Margin/VBox/Buttons"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Cancel"
+
+[node name="Create" type="Button" parent="Center/Panel/Margin/VBox/Buttons"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+disabled = true
+text = "Create"
+
+[connection signal="pressed" from="Center/Panel/Margin/VBox/Buttons/Cancel" to="." method="close_popup"]

@@ -1,0 +1,171 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://multiplayer_template/menu/new_menu/pages/lobby_page.gd" id="1"]
+
+[node name="LobbyPage" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+menu_name = "lobby"
+
+[node name="VBox" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.5
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -480.0
+offset_top = 24.0
+offset_right = 480.0
+offset_bottom = -24.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 10
+
+[node name="LobbyName" type="Label" parent="VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 32
+horizontal_alignment = 1
+text = "Lobby"
+
+[node name="CodeRow" type="HBoxContainer" parent="VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="Code" type="Label" parent="VBox/CodeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Join code: -"
+
+[node name="CopyCode" type="Button" parent="VBox/CodeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+disabled = true
+text = "Copy"
+
+[node name="CloseWarning" type="Label" parent="VBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Panels" type="HBoxContainer" parent="VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 10
+
+[node name="PlayersPanel" type="PanelContainer" parent="VBox/Panels"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="VBox" type="VBoxContainer" parent="VBox/Panels/PlayersPanel"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="VBox/Panels/PlayersPanel/VBox"]
+layout_mode = 2
+text = "Players"
+horizontal_alignment = 1
+
+[node name="Scroll" type="ScrollContainer" parent="VBox/Panels/PlayersPanel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Players" type="VBoxContainer" parent="VBox/Panels/PlayersPanel/VBox/Scroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ChatPanel" type="PanelContainer" parent="VBox/Panels"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="VBox" type="VBoxContainer" parent="VBox/Panels/ChatPanel"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="VBox/Panels/ChatPanel/VBox"]
+layout_mode = 2
+text = "Chat"
+horizontal_alignment = 1
+
+[node name="Messages" type="RichTextLabel" parent="VBox/Panels/ChatPanel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+scroll_following = true
+
+[node name="ChatInput" type="LineEdit" parent="VBox/Panels/ChatPanel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Say something"
+editable = false
+
+[node name="SettingsPanel" type="PanelContainer" parent="VBox/Panels"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="VBox" type="VBoxContainer" parent="VBox/Panels/SettingsPanel"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="VBox/Panels/SettingsPanel/VBox"]
+layout_mode = 2
+text = "Match settings"
+horizontal_alignment = 1
+
+[node name="MatchSettings" type="VBoxContainer" parent="VBox/Panels/SettingsPanel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Countdown" type="Label" parent="VBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Buttons" type="HBoxContainer" parent="VBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="Ready" type="Button" parent="VBox/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(200, 0)
+layout_mode = 2
+disabled = true
+text = "Ready"
+
+[node name="Start" type="Button" parent="VBox/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(200, 0)
+layout_mode = 2
+disabled = true
+text = "Start Game"
+
+[node name="StartAnyway" type="Button" parent="VBox/Buttons"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(200, 0)
+layout_mode = 2
+disabled = true
+text = "Start Anyway"
+
+[node name="Leave" type="Button" parent="VBox"]
+custom_minimum_size = Vector2(200, 0)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Leave Lobby"
+
+[connection signal="pressed" from="VBox/Buttons/Start" to="." method="_on_start_pressed"]
+[connection signal="pressed" from="VBox/Leave" to="." method="_on_leave_pressed"]

@@ -53,7 +53,7 @@ static func parse_arguments() -> void:
 	if mode is DedicatedServerMode and DisplayServer.get_name() != "headless": #a server run in a window gets the debug menu, which has its controls
 		main.menu_scene = main.configuration.debug_menu_scene
 	if OS.has_feature("web"): #the debug menu's servers, LAN and P2P can't run in a browser
-		main.menu_scene = main.configuration.menu_scene
+		main.menu_scene = main.configuration.get_menu_scene()
 
 
 ##A browser has no command line, so a debug web build takes its arguments from the page's query string instead:
@@ -101,7 +101,7 @@ func _ready() -> void:
 	if configuration.use_debug_menu:
 		menu_scene = configuration.debug_menu_scene
 	else:
-		menu_scene = configuration.menu_scene
+		menu_scene = configuration.get_menu_scene()
 	lobby_manager_scene = configuration.lobby_manager_scene
 	lobby_scene = configuration.lobby_scene
 	lobby_database_scene = configuration.lobby_database_scene

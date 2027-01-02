@@ -18,7 +18,10 @@ extends Resource
 
 @export_group("Menu")
 @export var use_debug_menu : bool = false
-@export var menu_scene : PackedScene #= preload("res://multiplayer_template/menu/p2p_host_noray_menu/p2p_host_noray_menu.tscn")
+@export var use_new_menu : bool = true #on: the game opens the new menu, new_menu_scene. Off: it opens the old menu, menu_scene
+@export var new_menu_scene : PackedScene #unset: menu/new_menu/new_menu.tscn
+@export var single_player_autoplay : bool = true #new menu: Single Player goes straight into the match. Off: it stops at the lobby screen first
+@export var menu_scene : PackedScene #the old menu #= preload("res://multiplayer_template/menu/p2p_host_noray_menu/p2p_host_noray_menu.tscn")
 @export var multiplayer_menu_scene : PackedScene #what the start menu opens for Multiplayer (when menu_scene is start_menu.tscn). Unset: the start menu only offers Single Player
 @export var debug_menu_scene : PackedScene = preload("res://multiplayer_template/menu/debug_menu/debug_menu.tscn")
 
@@ -27,8 +30,15 @@ extends Resource
 @export var lobby_manager_scene : PackedScene = preload("res://multiplayer_template/lobby_system/lobby_manager/lobby_manager.tscn")
 @export var lobby_database_scene : PackedScene = preload("res://multiplayer_template/lobby_system/lobby_database/lobby_database.tscn")
 @export var matchmaker_scene : PackedScene = preload("res://multiplayer_template/lobby_system/matchmaker/matchmaker.tscn")
-@export var empty_lobby_timeout : float = 60.0 #seconds a lobby launched by a lobby manager may sit with no members before its process closes; 0 or less keeps it open
+
+@export_subgroup("Limits and Timers") #every limit and timer of the menus and lobbies belongs here
+@export var default_player_name : String = "Player" #what the player name box starts as
+@export var max_player_name_length : int = 16
+@export var max_lobby_name_length : int = 24
+@export var default_max_players : int = 10 #what a new lobby's max players starts as
+@export var max_players_limit : int = 10 #the most players a lobby can be created for
 @export var max_server_lobbies : int = 3 #how many lobbies a dedicated server runs at once (about 350 MB of RAM each)
+@export var empty_lobby_timeout : float = 60.0 #seconds a lobby launched by a lobby manager may sit with no members before its process closes; 0 or less keeps it open
 
 @export_subgroup("Serialization Scripts")
 @export var lobby_data_script : Script = preload("res://multiplayer_template/lobby_system/lobby_data/lobby_data.gd")
@@ -63,6 +73,14 @@ func get_online_transport() -> NetworkManager.Transport:
 		"enet":
 			return NetworkManager.Transport.ENET
 	return online_transport
+
+
+##The menu the game opens: the new one or the old one (use_new_menu). The new one is loaded here instead of preloaded, because its scripts use this
+##class and preloading them makes a cyclic reference.
+func get_menu_scene() -> PackedScene:
+	if not use_new_menu:
+		return menu_scene
+	return new_menu_scene if new_menu_scene != null else load("res://multiplayer_template/menu/new_menu/new_menu.tscn")
 
 
 func configure(main : Main) -> void:
