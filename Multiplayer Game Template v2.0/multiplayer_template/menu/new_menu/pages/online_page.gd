@@ -9,6 +9,8 @@ enum Busy {NO, ASKING, JOINING, STARTING} #what this screen is waiting for, if a
 @onready var _notice : Label = %Notice
 @onready var _retry : Button = %Retry
 @onready var _create : Button = %CreateLobby
+@onready var _code : LineEdit = %Code
+@onready var _join_by_code : Button = %JoinByCode
 @onready var _refresh : Button = %Refresh
 @onready var _list : VBoxContainer = %LobbyList
 @onready var _empty : Label = %Empty
@@ -108,10 +110,13 @@ func _watch_mode() -> void:
 	_connect(mode.lobby.accepted_into_lobby, _on_accepted_into_lobby)
 	_connect(mode.left_lobby, _on_left_lobby)
 	menu().watch_match(mode.lobby)
-	#ClientMode connected to these first, so its state is already up to date here
-	_connect(Network.connected_to_server, _on_connected)
-	_connect(Network.connection_failed, _update)
-	_connect(Network.server_disconnected, _on_server_disconnected)
+	#connected again for each new mode, so that the mode always hears of these first and its state is already up to date here
+	var network_signals : Dictionary = {Network.connected_to_server: _on_connected, Network.connection_failed: _update,
+			Network.server_disconnected: _on_server_disconnected}
+	for sig : Signal in network_signals:
+		if sig.is_connected(network_signals[sig]):
+			sig.disconnect(network_signals[sig])
+		sig.connect(network_signals[sig])
 
 
 func _connect(sig : Signal, callable : Callable) -> void:
@@ -216,18 +221,27 @@ func _on_join_pressed(lobby_id : int) -> void:
 	_service().join_lobby(data.stats.lobby_port)
 
 
+func _on_join_by_code_pressed() -> void:
+	var code : String = _code.text.strip_edges()
+	if code == "" or not _is_usable() or _busy != Busy.NO:
+		return
+	_show_notice("")
+	_set_busy(Busy.ASKING)
+	_service().join_by_code(code)
+
+
 func _on_create_pressed() -> void:
 	_show_notice("")
 	_create_popup.open_popup()
 
 
-func _on_create_confirmed(lobby_name : String, max_players : int) -> void:
+func _on_create_confirmed(lobby_name : String, max_players : int, is_public : bool) -> void:
 	if not _is_usable() or _busy != Busy.NO:
 		return
 	if lobby_name == "":
 		lobby_name = PlayerNameBox.get_player_name() + "'s lobby"
 	_set_busy(Busy.STARTING)
-	_service().create_lobby(lobby_name, max_players)
+	_service().create_lobby(lobby_name, max_players, is_public)
 
 
 func _on_lobby_created(port : int, key : String) -> void:
@@ -235,9 +249,9 @@ func _on_lobby_created(port : int, key : String) -> void:
 		_enter(port, {"key": key})
 
 
-func _on_joinable(port : int) -> void:
+func _on_joinable(port : int, code : String) -> void:
 	if _busy == Busy.ASKING:
-		_enter(port)
+		_enter(port, {"code": code} if code != "" else {})
 
 
 func _enter(port : int, how : Dictionary = {}) -> void:
@@ -253,6 +267,7 @@ func _on_refused(reason : String) -> void:
 
 
 func _on_accepted_into_lobby() -> void:
+	_code.text = ""
 	_set_busy(Busy.NO)
 	menu().open_lobby()
 
@@ -315,5 +330,6 @@ func _update() -> void:
 	if _is_usable():
 		_create.text += "   (%d of %d slots free)" % [_service().free_lobbies, _service().total_lobbies]
 	_refresh.disabled = not ready_to_play
+	_join_by_code.disabled = not ready_to_play
 	%ChangeServer.disabled = _busy != Busy.NO
 	_update_list()

@@ -1,14 +1,15 @@
 class_name LobbySession
 extends Node
-##What the new menu adds to a lobby: joining with a reason when it's refused, who the host is, who is ready, and the match settings as they change. It is a node of its own, with just two RPCs that
-##carry typed messages, so Lobby's own RPCs stay as they were: a server or client without this node still works with the old menu, and another
+##What the new menu adds to a lobby: joining with a reason when it's refused, who the host is, who is ready, the match settings as they change,
+##the join code and the chat. It is a node of its own, with just two RPCs that carry typed messages, so Lobby's own RPCs stay as they were: a server or client without this node still works with the old menu, and another
 ##version of the game can still be told that it is another version.
 ##
 ##Messages are dictionaries with a "type":
-##  client -> lobby:  join {member, identity, key} | ready {ready}
-##  lobby -> client:  sent_away {reason} | state {host, in_match, ready, settings}
+##  client -> lobby:  join {member, identity, key or code} | ready {ready} | chat {text}
+##  lobby -> client:  sent_away {reason} | state {host, in_match, ready, settings, code} | chat {name, text}
 
 signal changed #the host, who is ready, the match settings, or whether a match is running
+signal chat_received(player_name : String, text : String)
 signal sent_away(reason : String) #on a client: the lobby didn't let it in, never answered, or has closed
 
 var lobby : Lobby
@@ -16,11 +17,15 @@ var host_id : int = 0
 var in_match : bool = false
 var ready_members : Dictionary = {} #peer id -> true. Members from the old menu, which has no Ready button, are always in it
 
+var join_code : String = "" #what the other players type to get in (online only)
+var is_private : bool = false #on the lobby: nobody gets in without the code
+
 var creator_key : String = "" #only who has this key may join first, so the player who created the lobby is its host. Empty: anyone may
 var close_with_host : bool = false #LAN: the lobby runs on the host's computer, so it closes when the host leaves
 var _closing : bool = false
 var _creator_arrived : bool = false
 var _session_members : Dictionary = {} #lobby: peer id -> true, the members who joined through this node and so understand its messages
+var _last_chat : Dictionary = {} #lobby: peer id -> msec of their last message
 var _answer_timer : Timer #client: runs while waiting for the lobby's answer
 
 
@@ -32,6 +37,8 @@ func _ready() -> void:
 		lobby.game_ended.connect(_on_match_running.bind(false))
 		if not lobby.single_player:
 			creator_key = Main.get_arg_option_parameter("--creator-key")
+			join_code = Main.get_arg_option_parameter("--join-code")
+			is_private = Main.has_arg_option("--private")
 			close_with_host = Main.has_arg_option("--close-with-host")
 			Network.peer_connected.connect(_on_peer_connected)
 	else:
@@ -43,7 +50,8 @@ func _ready() -> void:
 		Network.peer_closed.connect(_reset)
 
 
-##On a client connected to the lobby: asks to become a member. how is what it needs to show to get in: {"key"} for the lobby's creator.
+##On a client connected to the lobby: asks to become a member. how is what it needs to show to get in: {"key"} for the lobby's creator, {"code"} for who
+##joins by code.
 func request_join(member : LobbyMember, how : Dictionary) -> void:
 	_answer_timer.start(Main.main.configuration.join_answer_timeout)
 	var message : Dictionary = {"type": "join", "member": member.serialize_to_dictionary(), "identity": GameVersion.identity()}
@@ -73,6 +81,10 @@ func set_ready(ready_to_play : bool) -> void: #on a client: this player's own ma
 	_to_lobby.rpc_id(1, {"type": "ready", "ready": ready_to_play})
 
 
+func send_chat(text : String) -> void:
+	_to_lobby.rpc_id(1, {"type": "chat", "text": text})
+
+
 ##Why nobody can join right now, or "" if they can.
 func closed_reason() -> String:
 	if in_match:
@@ -99,6 +111,8 @@ func _to_member(message : Dictionary) -> void:
 		"sent_away":
 			_answer_timer.stop()
 			sent_away.emit(str(message.get("reason", "")))
+		"chat":
+			chat_received.emit(str(message.get("name", "")), str(message.get("text", "")))
 		"state":
 			_apply_state(message)
 
@@ -109,6 +123,8 @@ func _receive_from(id : int, message : Dictionary) -> void: #on the lobby
 			_receive_join(id, message)
 		"ready":
 			_receive_ready(id, bool(message.get("ready", false)))
+		"chat":
+			_receive_chat(id, str(message.get("text", "")))
 
 
 func _send_to_members(message : Dictionary) -> void:
@@ -119,7 +135,8 @@ func _send_to_members(message : Dictionary) -> void:
 func push_state() -> void: #on the lobby: tells every member how things stand
 	if not lobby.is_master:
 		return
-	var state : Dictionary = {"type": "state", "host": host_id, "in_match": in_match, "ready": ready_members.keys(), "settings": lobby.match_settings}
+	var state : Dictionary = {"type": "state", "host": host_id, "in_match": in_match, "ready": ready_members.keys(), "settings": lobby.match_settings,
+			"code": join_code}
 	_send_to_members(state)
 	changed.emit()
 
@@ -127,6 +144,7 @@ func push_state() -> void: #on the lobby: tells every member how things stand
 func _apply_state(state : Dictionary) -> void:
 	host_id = int(state.get("host", 0))
 	in_match = bool(state.get("in_match", false))
+	join_code = str(state.get("code", ""))
 	ready_members.clear()
 	for id in state.get("ready", []):
 		ready_members[id] = true
@@ -146,6 +164,8 @@ func _receive_join(id : int, message : Dictionary) -> void:
 		reason = GameVersion.mismatch_text(GameVersion.game_name(), GameVersion.game_version(), identity.get_slice("\n", 0), identity.get_slice("\n", 1))
 	elif not is_creator:
 		reason = closed_reason()
+		if is_private and str(message.get("code", "")) != join_code:
+			reason = "Lobby no longer exists" #(the same as for no lobby at all, so a private one doesn't show itself)
 	if reason != "":
 		refuse(id, reason)
 		return
@@ -180,6 +200,16 @@ func _on_no_answer() -> void:
 #endregion
 
 
+func _receive_chat(id : int, text : String) -> void:
+	var member : LobbyMember = lobby.get_member_by_id(id) if lobby.has_member_with_id(id) else null
+	text = text.strip_escapes().strip_edges().left(Main.main.configuration.max_chat_length)
+	var now : int = Time.get_ticks_msec()
+	if member == null or text == "" or now - _last_chat.get(id, -100000) < Main.main.configuration.chat_cooldown * 1000.0:
+		return
+	_last_chat[id] = now
+	_send_to_members({"type": "chat", "name": member.name, "text": text})
+
+
 func _receive_ready(id : int, ready_to_play : bool) -> void:
 	if in_match or id == host_id or not _session_members.has(id):
 		return
@@ -199,6 +229,7 @@ func _on_member_joined(member : LobbyMember) -> void:
 
 func _on_member_left(member : LobbyMember) -> void:
 	_session_members.erase(member.id)
+	_last_chat.erase(member.id)
 	if close_with_host and member.id == host_id:
 		close_for_host()
 		return
@@ -240,5 +271,6 @@ func _reset() -> void: #on a client: no longer in a lobby
 	_answer_timer.stop()
 	host_id = 0
 	in_match = false
+	join_code = ""
 	ready_members.clear()
 	lobby.match_settings = {}

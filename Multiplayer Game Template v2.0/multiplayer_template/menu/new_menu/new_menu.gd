@@ -34,6 +34,7 @@ func watch_match(lobby : Lobby) -> void:
 
 
 func open_lobby() -> void:
+	$SubMenuHolder/LobbyPage.clear_chat()
 	_holder.open_menu("lobby")
 
 

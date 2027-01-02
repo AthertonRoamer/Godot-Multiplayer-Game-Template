@@ -90,7 +90,6 @@ placeholder_text = "Join code"
 [node name="JoinByCode" type="Button" parent="VBox/CodeRow"]
 unique_name_in_owner = true
 layout_mode = 2
-disabled = true
 text = "Join by Code"
 
 [node name="ListHeader" type="HBoxContainer" parent="VBox"]
@@ -148,6 +147,8 @@ visible = false
 layout_mode = 1
 
 [connection signal="pressed" from="VBox/CreateLobby" to="." method="_on_create_pressed"]
+[connection signal="pressed" from="VBox/CodeRow/JoinByCode" to="." method="_on_join_by_code_pressed"]
+[connection signal="text_submitted" from="VBox/CodeRow/Code" to="." method="_on_join_by_code_pressed" unbinds=1]
 [connection signal="pressed" from="VBox/Retry" to="." method="_on_retry_pressed"]
 [connection signal="pressed" from="VBox/ListHeader/Refresh" to="." method="_on_refresh_pressed"]
 [connection signal="confirmed" from="CreateLobbyPopup" to="." method="_on_create_confirmed"]

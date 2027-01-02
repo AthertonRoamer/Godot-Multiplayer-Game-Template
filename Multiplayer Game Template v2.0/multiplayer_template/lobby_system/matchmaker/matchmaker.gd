@@ -126,11 +126,10 @@ func request_new_lobby(lobby_name : String) -> void:
 	if not (is_master and Main.mode is DedicatedServerMode):
 		return
 	var id : int = multiplayer.get_remote_sender_id()
-	var server : DedicatedServerMode = Main.mode
 	if service.get_free_lobbies() == 0:
 		new_lobby_refused.rpc_id(id, "The server is full, try again later")
 		return
-	new_lobby_launched.rpc_id(id, server.launch_lobby(["--name " + clean_lobby_name(lobby_name)]))
+	new_lobby_launched.rpc_id(id, service.launch(lobby_name, Main.main.configuration.default_max_players, true))
 
 
 @rpc("reliable")

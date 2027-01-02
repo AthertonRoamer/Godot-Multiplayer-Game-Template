@@ -2,7 +2,7 @@ extends MenuPopup
 
 ##Asks for a new lobby's name, size and whether it is public.
 
-signal confirmed(lobby_name : String, max_players : int)
+signal confirmed(lobby_name : String, max_players : int, is_public : bool)
 
 @onready var _lobby_name : LineEdit = %LobbyName
 @onready var _max_players : SpinBox = %MaxPlayers
@@ -24,4 +24,4 @@ func open_popup() -> void:
 func _on_create_pressed() -> void:
 	_max_players.apply() #(a number still being typed)
 	close_popup()
-	confirmed.emit(_lobby_name.text.strip_edges(), int(_max_players.value))
+	confirmed.emit(_lobby_name.text.strip_edges(), int(_max_players.value), %Public.button_pressed)

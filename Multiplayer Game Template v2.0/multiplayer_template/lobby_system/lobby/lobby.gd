@@ -128,7 +128,7 @@ func request_membership(member_dictionary : Dictionary) -> void:
 		
 		
 func is_new_member_acceptable(_new_member : LobbyMember) -> bool:
-	return session.closed_reason() == ""
+	return session.closed_reason() == "" and not session.is_private #(this way in, the old menu's, has no code to show)
 
 
 func clean_member_name(requested : String) -> String:

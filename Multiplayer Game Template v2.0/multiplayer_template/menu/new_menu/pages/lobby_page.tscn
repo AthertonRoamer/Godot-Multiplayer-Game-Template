@@ -47,7 +47,6 @@ text = "Join code: -"
 [node name="CopyCode" type="Button" parent="VBox/CodeRow"]
 unique_name_in_owner = true
 layout_mode = 2
-disabled = true
 text = "Copy"
 
 [node name="CloseWarning" type="Label" parent="VBox"]
@@ -107,7 +106,6 @@ scroll_following = true
 unique_name_in_owner = true
 layout_mode = 2
 placeholder_text = "Say something"
-editable = false
 
 [node name="SettingsPanel" type="PanelContainer" parent="VBox/Panels"]
 unique_name_in_owner = true
@@ -166,6 +164,8 @@ layout_mode = 2
 size_flags_horizontal = 4
 text = "Leave Lobby"
 
+[connection signal="pressed" from="VBox/CodeRow/CopyCode" to="." method="_on_copy_pressed"]
+[connection signal="text_submitted" from="VBox/Panels/ChatPanel/VBox/ChatInput" to="." method="_on_chat_submitted"]
 [connection signal="pressed" from="VBox/Buttons/Ready" to="." method="_on_ready_pressed"]
 [connection signal="pressed" from="VBox/Buttons/Start" to="." method="_on_start_pressed"]
 [connection signal="pressed" from="VBox/Leave" to="." method="_on_leave_pressed"]

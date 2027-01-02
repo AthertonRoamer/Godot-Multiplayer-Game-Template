@@ -6,6 +6,9 @@ extends MenuPage
 @onready var _players : VBoxContainer = %Players
 @onready var _chat_panel : Control = %ChatPanel
 @onready var _code_row : Control = %CodeRow
+@onready var _copy : Button = %CopyCode
+@onready var _messages : RichTextLabel = %Messages
+@onready var _chat_input : LineEdit = %ChatInput
 @onready var _ready_button : Button = %Ready
 @onready var _start : Button = %Start
 @onready var _settings_panel : Control = %SettingsPanel
@@ -21,6 +24,8 @@ func _ready() -> void:
 	super()
 	var scene : PackedScene = Main.main.configuration.match_settings_scene
 	_settings_panel.visible = scene != null
+	_chat_input.max_length = Main.main.configuration.max_chat_length
+	_chat_input.keep_editing_on_text_submit = true
 	if scene != null:
 		_match_settings = scene.instantiate()
 		%MatchSettings.add_child(_match_settings)
@@ -32,8 +37,10 @@ func opened() -> void:
 	for sig : Signal in [_lobby.session.changed, _lobby.stats_updated, _lobby.member_joined, _lobby.member_left]:
 		if not sig.is_connected(_update):
 			sig.connect(_update.unbind(1) if sig in [_lobby.member_joined, _lobby.member_left] else _update)
-	_chat_panel.visible = false
-	_code_row.visible = false
+	if not _lobby.session.chat_received.is_connected(_on_chat_received):
+		_lobby.session.chat_received.connect(_on_chat_received)
+	_chat_panel.visible = not _lobby.single_player #(nobody to talk to)
+	_copy.text = "Copy"
 	_update()
 
 
@@ -42,6 +49,8 @@ func _update() -> void:
 		return
 	_lobby_name.text = "Single Player" if _lobby.single_player else _lobby.stats.name
 	var session : LobbySession = _lobby.session
+	_code_row.visible = session.join_code != ""
+	%Code.text = "Join code: " + session.join_code
 	_start.visible = session.is_host()
 	_start.disabled = not session.can_start()
 	_ready_button.visible = not session.is_host()
@@ -90,6 +99,31 @@ func _on_start_pressed() -> void:
 
 func _on_ready_pressed() -> void:
 	_lobby.session.set_ready(not _lobby.session.is_member_ready(multiplayer.get_unique_id()))
+
+
+func clear_chat() -> void: #for a new lobby
+	_messages.clear()
+	_chat_input.clear()
+
+
+func _on_chat_submitted(text : String) -> void:
+	if text.strip_edges() != "":
+		_lobby.session.send_chat(text)
+	_chat_input.clear()
+
+
+func _on_chat_received(player_name : String, text : String) -> void: #added as plain text, so a message can't bring its own formatting
+	if _messages.get_parsed_text() != "":
+		_messages.newline()
+	_messages.push_bold()
+	_messages.add_text(player_name + ": ")
+	_messages.pop()
+	_messages.add_text(text)
+
+
+func _on_copy_pressed() -> void:
+	DisplayServer.clipboard_set(_lobby.session.join_code)
+	_copy.text = "Copied"
 
 
 func _on_settings_chosen(settings : Dictionary) -> void:
