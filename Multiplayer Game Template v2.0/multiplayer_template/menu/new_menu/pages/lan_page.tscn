@@ -39,6 +39,7 @@ text = "LAN"
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.85, 0.5, 1)
 horizontal_alignment = 1
 autowrap_mode = 3
 
@@ -59,7 +60,6 @@ script = ExtResource("2")
 [node name="Host" type="Button" parent="VBox"]
 unique_name_in_owner = true
 layout_mode = 2
-disabled = true
 text = "Host"
 
 [node name="ListLabel" type="Label" parent="VBox"]
@@ -84,6 +84,7 @@ size_flags_horizontal = 3
 unique_name_in_owner = true
 layout_mode = 2
 text = "No games found yet"
+autowrap_mode = 3
 horizontal_alignment = 1
 vertical_alignment = 1
 
@@ -101,5 +102,7 @@ text = "Back"
 visible = false
 layout_mode = 1
 
+[connection signal="pressed" from="VBox/Host" to="." method="_on_host_pressed"]
+[connection signal="address_entered" from="JoinByIPPopup" to="." method="_on_address_entered"]
 [connection signal="pressed" from="VBox/JoinByIP" to="JoinByIPPopup" method="open_popup"]
 [connection signal="pressed" from="VBox/Back" to="." method="go_back"]

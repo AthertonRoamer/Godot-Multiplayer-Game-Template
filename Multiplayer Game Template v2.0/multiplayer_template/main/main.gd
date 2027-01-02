@@ -112,6 +112,7 @@ func _ready() -> void:
 	Network.stun_servers = configuration.stun_servers
 	Network.server_browser.listen_port = configuration.listen_port
 	Network.server_browser.broadcast_port = configuration.broadcast_port
+	Network.server_browser.lan_game_timeout = configuration.lan_game_timeout
 	
 	var output_stash : OutputStash = OutputStash.new()
 	var stash_outputted : bool = false

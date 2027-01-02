@@ -105,10 +105,15 @@ func _connected_to_master_lobby_manager() -> void:
 	
 func _server_disconected() -> void:
 	Main.output("server diconnected")
+	if not is_master and Main.mode.lobby.session.close_with_host: #the players still need to be told
+		Main.mode.lobby.session.close_for_host()
+		return
 	_close_instance()
 	
 	
 func submit_update() -> void: #update from satelite lobby to main lobby manager
+	if multiplayer.multiplayer_peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED: #still connecting (it submits once it has), or closing
+		return
 	Main.output("Submitting update") 
 	#var data : Dictionary = (Main.mode as LobbyMode).lobby.serialize_to_lobby_data_dictionary()
 	var data : Dictionary = Main.mode.lobby.serialize_to_lobby_data_dictionary()

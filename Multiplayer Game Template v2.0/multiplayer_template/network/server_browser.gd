@@ -3,6 +3,7 @@ extends Node
 signal found_server(name : String, ip : String, data : Dictionary)
 signal broadcast_failed
 signal listener_failed
+signal lan_games_changed #a lobby was found, changed or went away
 
 var listen_port : int = 3001
 var broadcast_port : int = 3002
@@ -18,15 +19,22 @@ var listening := false
 #form: key: ip (String), value: data (Dictionary)
 var found_servers : Dictionary = {}
 
+##The lobbies heard from lately, for a list that stays current. key: the lobby's own id (two lobbies on one computer are two entries, and one heard
+##through two network adapters is one), value: {name, ip, port, players, max_players, in_match, last_seen}
+var lan_games : Dictionary = {}
+var lan_game_timeout : float = 4.0 #seconds without hearing from a lobby before it is taken off
+
 @export var same_device_only : bool = false
 
 func _process(_delta):
-	if listening and listener.get_available_packet_count() > 0:
+	while listening and listener.get_available_packet_count() > 0:
 		var bytes = listener.get_packet()
 		var server_ip = listener.get_packet_ip()
+		var data = JSON.parse_string(bytes.get_string_from_utf8())
+		if not data is Dictionary: #not one of ours
+			continue
+		_update_lan_game(server_ip, data)
 		if not found_servers.has(server_ip):
-			var json_string = bytes.get_string_from_ascii()
-			var data = JSON.parse_string(json_string)
 			found_servers[server_ip] = data
 			var server_name = ""
 			if data.has("server_name"):
@@ -34,6 +42,32 @@ func _process(_delta):
 			found_server.emit(server_name, server_ip, data)
 			
 			
+	_forget_silent_lan_games()
+
+
+func _update_lan_game(ip : String, data : Dictionary) -> void:
+	if not data.get("id") is String or data.get("game") != GameVersion.game_name():
+		return
+	var game : Dictionary = {"name": str(data.get("server_name", "")), "ip": ip, "in_match": data.get("in_match") == true}
+	for key : String in ["port", "players", "max_players"]:
+		game[key] = int(data[key]) if data.get(key) is float else 0
+	var old : Dictionary = lan_games.get(data["id"], {})
+	if not old.is_empty():
+		game["ip"] = old["ip"] #(heard through another adapter too: keep the first address)
+	var is_news : bool = old.is_empty() or ["name", "in_match", "port", "players", "max_players"].any(func(key : String) -> bool: return game[key] != old[key])
+	game["last_seen"] = Time.get_ticks_msec()
+	lan_games[data["id"]] = game
+	if is_news:
+		lan_games_changed.emit()
+
+
+func _forget_silent_lan_games() -> void:
+	for id : String in lan_games.keys():
+		if Time.get_ticks_msec() - lan_games[id]["last_seen"] > lan_game_timeout * 1000.0:
+			lan_games.erase(id)
+			lan_games_changed.emit()
+
+
 func start_listening():
 	listener = PacketPeerUDP.new()
 	var ok = listener.bind(listen_port)
@@ -55,7 +89,7 @@ func start_broadcast():
 	for local_address in get_local_addresses():
 		var broadcaster : PacketPeerUDP = PacketPeerUDP.new()
 		broadcaster.set_broadcast_enabled(true)
-		if broadcaster.bind(broadcast_port, local_address) != OK:
+		if broadcaster.bind(broadcast_port, local_address) != OK and broadcaster.bind(0, local_address) != OK: #(any port will do if another lobby here has it)
 			Main.output("Failed to bind broadcaster to broadcast port on " + local_address)
 			continue
 		broadcaster.set_dest_address(broadcast_address, listen_port)
@@ -73,6 +107,7 @@ func stop_listening(): #this function may be called even if not listening
 	listening = false
 	listener = null
 	found_servers = {}
+	lan_games = {}
 	Main.output("Stopped listening")
 	
 	
@@ -84,7 +119,7 @@ func stop_broadcast(): #this function may be called even if not broadcasting
 
 func _on_broadcast_timer_timeout():
 	var json_data = JSON.stringify(broadcast_data)
-	var packet = json_data.to_ascii_buffer()
+	var packet = json_data.to_utf8_buffer()
 	for broadcaster in broadcasters:
 		broadcaster.put_packet(packet)
 	

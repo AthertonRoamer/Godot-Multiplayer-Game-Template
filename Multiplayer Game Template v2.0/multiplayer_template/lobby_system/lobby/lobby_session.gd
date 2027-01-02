@@ -6,10 +6,10 @@ extends Node
 ##
 ##Messages are dictionaries with a "type":
 ##  client -> lobby:  join {member, identity, key} | ready {ready}
-##  lobby -> client:  refused {reason} | state {host, in_match, ready, settings}
+##  lobby -> client:  sent_away {reason} | state {host, in_match, ready, settings}
 
 signal changed #the host, who is ready, the match settings, or whether a match is running
-signal join_refused(reason : String) #on a client: the lobby didn't let it in, or never answered
+signal sent_away(reason : String) #on a client: the lobby didn't let it in, never answered, or has closed
 
 var lobby : Lobby
 var host_id : int = 0
@@ -17,6 +17,8 @@ var in_match : bool = false
 var ready_members : Dictionary = {} #peer id -> true. Members from the old menu, which has no Ready button, are always in it
 
 var creator_key : String = "" #only who has this key may join first, so the player who created the lobby is its host. Empty: anyone may
+var close_with_host : bool = false #LAN: the lobby runs on the host's computer, so it closes when the host leaves
+var _closing : bool = false
 var _creator_arrived : bool = false
 var _session_members : Dictionary = {} #lobby: peer id -> true, the members who joined through this node and so understand its messages
 var _answer_timer : Timer #client: runs while waiting for the lobby's answer
@@ -30,6 +32,7 @@ func _ready() -> void:
 		lobby.game_ended.connect(_on_match_running.bind(false))
 		if not lobby.single_player:
 			creator_key = Main.get_arg_option_parameter("--creator-key")
+			close_with_host = Main.has_arg_option("--close-with-host")
 			Network.peer_connected.connect(_on_peer_connected)
 	else:
 		_answer_timer = Timer.new()
@@ -93,9 +96,9 @@ func _to_member(message : Dictionary) -> void:
 	if lobby.is_master:
 		return
 	match str(message.get("type", "")):
-		"refused":
+		"sent_away":
 			_answer_timer.stop()
-			join_refused.emit(str(message.get("reason", "")))
+			sent_away.emit(str(message.get("reason", "")))
 		"state":
 			_apply_state(message)
 
@@ -158,7 +161,7 @@ func _receive_join(id : int, message : Dictionary) -> void:
 ##Tells a client why it can't come in, then drops it.
 func refuse(id : int, reason : String) -> void:
 	Main.output("Refusing a player: " + reason)
-	_to_member.rpc_id(id, {"type": "refused", "reason": reason})
+	_to_member.rpc_id(id, {"type": "sent_away", "reason": reason})
 	_drop_unless_member(id, 1.0) #(time for the answer to arrive)
 
 
@@ -173,7 +176,7 @@ func _drop_unless_member(id : int, after : float) -> void:
 
 
 func _on_no_answer() -> void:
-	join_refused.emit("No answer from the lobby. It may be running another version of the game.")
+	sent_away.emit("No answer from the lobby. It may be running another version of the game.")
 #endregion
 
 
@@ -196,9 +199,23 @@ func _on_member_joined(member : LobbyMember) -> void:
 
 func _on_member_left(member : LobbyMember) -> void:
 	_session_members.erase(member.id)
+	if close_with_host and member.id == host_id:
+		close_for_host()
+		return
 	ready_members.erase(member.id)
 	_update_host()
 	push_state()
+
+
+##LAN: the host has left, or its game has closed or crashed. Tells everyone and closes this lobby's process.
+func close_for_host() -> void:
+	if _closing:
+		return
+	_closing = true
+	Main.output("The host left, closing")
+	_send_to_members({"type": "sent_away", "reason": "Host left the game"})
+	await get_tree().create_timer(0.5).timeout #(time for the message to arrive)
+	get_tree().root.propagate_notification(NOTIFICATION_WM_CLOSE_REQUEST)
 
 
 func _update_host() -> void: #the lobby gives its first member authority, so when the host leaves it passes to whoever joined next

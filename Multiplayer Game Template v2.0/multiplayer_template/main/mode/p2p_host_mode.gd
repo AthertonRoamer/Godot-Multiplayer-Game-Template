@@ -1,6 +1,8 @@
 class_name P2PHostMode
 extends Mode
 
+signal left_lobby #new menu: this player is no longer in the lobby, with the reason in leave_message if they didn't choose to leave
+
 enum CLIENT_STATE {NOT_CONNECTED, CONNECTING_TO_LOBBY, CONNECTED_TO_LOBBY}
 
 var state : int = CLIENT_STATE.NOT_CONNECTED
@@ -9,6 +11,10 @@ var lobby_manager : LobbyManager
 var lobby_database : LobbyDatabase
 
 var my_member_data : LobbyMember = LobbyMember.new()
+
+var session_join : Dictionary = {} #new menu: what this player shows the lobby to get in as its host. Empty: it joins the old menu's way
+var leave_message : String = ""
+var hosting_blocked : bool = false #another copy of the game on this computer is already hosting
 
 var has_authority : bool = false
 
@@ -37,9 +43,11 @@ func open() -> void:
 	lobby.received_external_address.connect(_on_lobby_external_address_received)
 	lobby.authority_acknowleged.connect(_on_authority_acknowleged)
 	add_node(lobby)
+	lobby.session.sent_away.connect(_on_sent_away)
 	
 	lobby_manager = Main.main.lobby_manager_scene.instantiate()
 	lobby_manager.is_master = true
+	lobby_manager.server_failed.connect(func() -> void: hosting_blocked = true)
 	add_node(lobby_manager)
 	
 	lobby_database = Main.main.lobby_database_scene.instantiate()
@@ -76,6 +84,17 @@ func host_with_lan() -> void:
 	launch_lobby()
 	
 	
+##How the new menu hosts on the LAN: this player is always the host, and the lobby closes when they leave.
+func host_through_session(max_players : int) -> void:
+	session_join = {"key": Crypto.new().generate_random_bytes(16).hex_encode(), "max_players": max_players}
+	host_with_lan()
+
+
+func _on_sent_away(reason : String) -> void:
+	leave_message = reason
+	leave_lobby.call_deferred() #not from inside the message that said so
+
+
 func launch_lobby() -> void:
 	if lobby_database.data.size() < 1: #only allow one lobby at a time
 		lobby_manager.launch_lobby()
@@ -137,14 +156,22 @@ func shut_down_lobby() -> void:
 			
 func leave_lobby() -> void:
 	lobby.leave_lobby()
+	if not session_join.is_empty():
+		state = CLIENT_STATE.NOT_CONNECTED
+		left_lobby.emit()
 	
 	
 func quit_match() -> void: #the lobby runs on this player's computer, so the match ends for everyone
+	if not session_join.is_empty():
+		leave_lobby()
+		return
 	lobby.trigger_request_end_game()
 
 
 func get_additional_lobby_args() -> Array[String]:
 	var args : Array[String] = ["--name " + lobby_name]
+	if not session_join.is_empty():
+		args.append_array(["--creator-key " + session_join["key"], "--lobby-max-members %d" % session_join["max_players"], "--close-with-host"])
 	if lobby_lan_broadcast:
 		args.append("--lan-broadcast")
 	if custom_noray_ip != "":
@@ -157,7 +184,10 @@ func _on_connected_to_server() -> void:
 		CLIENT_STATE.CONNECTING_TO_LOBBY:
 			join_retry_count = 0
 			state = CLIENT_STATE.CONNECTED_TO_LOBBY
-			request_membership_in_lobby(my_member_data)
+			if session_join.is_empty():
+				request_membership_in_lobby(my_member_data)
+			else:
+				lobby.session.request_join(my_member_data, {"key": session_join["key"]})
 
 
 func _on_connection_failed() -> void:
@@ -183,6 +213,9 @@ func _on_disconnected_to_server() -> void:
 			if lobby.game_manager.is_game_loaded:
 				lobby.end_game()
 			Network.port = Main.main.configuration.server_port
+			if not session_join.is_empty():
+				leave_message = "Lost connection" if leave_message == "" else leave_message
+				left_lobby.emit.call_deferred()
 	state = CLIENT_STATE.NOT_CONNECTED
 	
 	

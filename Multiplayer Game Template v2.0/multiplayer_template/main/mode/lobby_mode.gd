@@ -48,8 +48,19 @@ func launch_server() -> void:
 		Network.server_browser.broadcast_data["type"] = "lobby"
 		Network.server_browser.broadcast_data["port"] = Network.port
 		Network.server_browser.broadcast_data["server_name"] = lobby.stats.name
+		#for the new menu's list, which shows how full each game is and keeps it current
+		Network.server_browser.broadcast_data["id"] = Crypto.new().generate_random_bytes(8).hex_encode()
+		Network.server_browser.broadcast_data["game"] = GameVersion.game_name()
+		_describe_lobby()
+		lobby.stats.changed.connect(_describe_lobby)
 		Network.server_browser.start_broadcast()
-	
+
+
+func _describe_lobby() -> void:
+	Network.server_browser.broadcast_data["players"] = lobby.stats.current_member_count
+	Network.server_browser.broadcast_data["max_players"] = lobby.stats.max_members
+	Network.server_browser.broadcast_data["in_match"] = not lobby.stats.available_to_join
+
 	
 func get_game() -> Node:
 	if lobby.game_manager.has_method("get_game"):

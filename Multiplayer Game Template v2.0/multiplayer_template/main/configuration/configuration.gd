@@ -43,6 +43,7 @@ extends Resource
 @export var join_answer_timeout : float = 8.0 #seconds a lobby or server has to answer a client, and a client has to ask for membership once connected
 @export var lobby_start_timeout : float = 30.0 #seconds the menu waits for a lobby it created to start
 @export var lobby_list_refresh_time : float = 5.0 #seconds between the lobby list refreshing by itself
+@export var lan_game_timeout : float = 4.0 #seconds without hearing from a LAN game before it leaves the list (each one announces itself every second)
 
 @export_subgroup("Serialization Scripts")
 @export var lobby_data_script : Script = preload("res://multiplayer_template/lobby_system/lobby_data/lobby_data.gd")

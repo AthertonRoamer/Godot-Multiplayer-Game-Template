@@ -50,7 +50,7 @@ func open() -> void:
 	lobby.authority_acknowleged.connect(_on_authority_acknowleged)
 	lobby.accepted_into_lobby.connect(_on_accepted_into_lobby)
 	add_node(lobby)
-	lobby.session.join_refused.connect(_on_sent_away)
+	lobby.session.sent_away.connect(_on_sent_away)
 	
 	Main.output("Opening client mode") 
 	server_port = Network.port #save default port so we can put it back when we close the mode
