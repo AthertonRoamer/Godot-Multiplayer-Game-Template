@@ -12,9 +12,11 @@
 [ext_resource type="Script" uid="uid://btxn2vsukni76" path="res://multiplayer_template/main/configuration/configuration.gd" id="6_5ytir"]
 [ext_resource type="Script" uid="uid://dpf4etlm4xb7m" path="res://multiplayer_template/lobby_system/lobby_member/lobby_member.gd" id="6_e6oiv"]
 [ext_resource type="Script" uid="uid://bpq6rwiimydr6" path="res://multiplayer_template/lobby_system/lobby_stats/lobby_stats_game.gd" id="8_r2o1c"]
+[ext_resource type="PackedScene" path="res://multiplayer_template/demo_games/demo_match_settings/demo_match_settings.tscn" id="14_settings"]
 
 [resource]
 script = ExtResource("6_5ytir")
 menu_scene = ExtResource("5_q72ms")
 lobby_args = Array[String](["--mode lobby", "--debug-menu"])
 game_scene = ExtResource("3_e6oiv")
+match_settings_scene = ExtResource("14_settings")

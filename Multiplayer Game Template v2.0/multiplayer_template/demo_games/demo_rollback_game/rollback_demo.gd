@@ -16,6 +16,9 @@ var started : bool = false #true once RollbackGameManager has called start(), on
 func _ready() -> void:
 	spawner.player_spawned.connect(_on_player_spawned)
 	if get_parent() is GameManager:
+		get_parent().lobby.authority_acknowleged.connect(_show_end_match)
+		_show_end_match(get_parent().lobby.has_authority)
+		$Terrain/Background.color = DemoMatchSettings.get_background_color(get_parent().lobby.match_settings, $Terrain/Background.color)
 		var lobby : Lobby = get_parent().lobby
 		spawner.setup(lobby)
 		spawner.spawn_all()
@@ -63,8 +66,13 @@ func _on_network_unloader_cease_rpcs_request_received() -> void:
 	($NetworkUnloader as NetworkUnloader).register_as_ceased()
 
 
-func _on_quit_game_pressed() -> void:
-	if get_parent().lobby.has_authority:
-		get_parent().lobby.trigger_request_end_game()
-	else:
-		Main.mode.leave_lobby()
+func _on_quit_game_pressed() -> void: #only this player leaves
+	Main.mode.quit_match()
+
+
+func _on_end_match_pressed() -> void: #everyone goes back to the lobby
+	get_parent().lobby.trigger_request_end_game()
+
+
+func _show_end_match(is_host : bool) -> void: #hosting can pass to this player during the match
+	$"CanvasLayer/End Match".visible = is_host and not get_parent().lobby.single_player #(alone, Quit does the same)

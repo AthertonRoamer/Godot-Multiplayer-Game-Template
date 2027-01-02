@@ -13,6 +13,7 @@
 [ext_resource type="Script" uid="uid://dpf4etlm4xb7m" path="res://multiplayer_template/lobby_system/lobby_member/lobby_member.gd" id="7_rg5cm"]
 [ext_resource type="Script" uid="uid://bpq6rwiimydr6" path="res://multiplayer_template/lobby_system/lobby_stats/lobby_stats_game.gd" id="9_davhi"]
 [ext_resource type="PackedScene" uid="uid://fbv2gaggq1mq" path="res://multiplayer_template/lobby_system/matchmaker/matchmaker.tscn" id="10_38a52"]
+[ext_resource type="PackedScene" path="res://multiplayer_template/demo_games/demo_match_settings/demo_match_settings.tscn" id="14_settings"]
 
 [resource]
 script = ExtResource("1_cfg")
@@ -22,4 +23,5 @@ lobby_scene = ExtResource("3_lobby")
 lobby_args = Array[String](["--mode lobby", "--debug-menu", "--headless"])
 game_manager_scene = ExtResource("4_manager")
 game_scene = ExtResource("5_game")
+match_settings_scene = ExtResource("14_settings")
 rollback_diagnostics = true

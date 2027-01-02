@@ -55,6 +55,7 @@ extends Resource
 @export_group("Game")
 @export var game_manager_scene : PackedScene = preload("res://multiplayer_template/game_manager/basic_game_manager/basic_game_manager.tscn")
 @export var game_scene : PackedScene
+@export var match_settings_scene : PackedScene #what the new menu's lobby screen shows under Match settings: a scene whose root extends MatchSettingsPanel. Unset: no settings
 
 @export_group("Rollback") #only used when game_manager_scene is a RollbackGameManager
 @export var rollback_start_delay_ticks : int = 30 #how far in the future the lobby schedules the game start, in network ticks

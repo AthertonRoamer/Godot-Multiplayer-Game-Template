@@ -8,8 +8,23 @@ extends MenuPage
 @onready var _code_row : Control = %CodeRow
 @onready var _ready_button : Button = %Ready
 @onready var _start : Button = %Start
+@onready var _settings_panel : Control = %SettingsPanel
+@onready var _hint : Label = %Countdown
+
+const READY_COLOR : Color = Color(0.55, 0.9, 0.55)
 
 var _lobby : Lobby
+var _match_settings : MatchSettingsPanel #the game's own settings, if it has any
+
+
+func _ready() -> void:
+	super()
+	var scene : PackedScene = Main.main.configuration.match_settings_scene
+	_settings_panel.visible = scene != null
+	if scene != null:
+		_match_settings = scene.instantiate()
+		%MatchSettings.add_child(_match_settings)
+		_match_settings.settings_chosen.connect(_on_settings_chosen)
 
 
 func opened() -> void:
@@ -19,7 +34,6 @@ func opened() -> void:
 			sig.connect(_update.unbind(1) if sig in [_lobby.member_joined, _lobby.member_left] else _update)
 	_chat_panel.visible = false
 	_code_row.visible = false
-	_ready_button.visible = false
 	_update()
 
 
@@ -27,9 +41,25 @@ func _update() -> void:
 	if not open and not visible or not is_instance_valid(_lobby):
 		return
 	_lobby_name.text = "Single Player" if _lobby.single_player else _lobby.stats.name
-	_start.visible = _lobby.session.is_host()
-	_start.disabled = _lobby.session.in_match
+	var session : LobbySession = _lobby.session
+	_start.visible = session.is_host()
+	_start.disabled = not session.can_start()
+	_ready_button.visible = not session.is_host()
+	_ready_button.disabled = session.in_match
+	_ready_button.text = "Not Ready" if session.is_member_ready(multiplayer.get_unique_id()) else "Ready"
+	_hint.visible = not _lobby.single_player
+	_hint.text = _hint_text()
+	if _match_settings != null:
+		_match_settings.show_settings(_lobby.match_settings, session.is_host() and not session.in_match)
 	_show_players()
+
+
+func _hint_text() -> String:
+	if _lobby.session.in_match:
+		return "The match is starting..."
+	if not _lobby.session.is_host():
+		return "Waiting for the host to start" if _lobby.session.is_member_ready(multiplayer.get_unique_id()) else "Press Ready when you're ready to play"
+	return "" if _lobby.session.can_start() else "Waiting for everyone to be ready"
 
 
 func _show_players() -> void:
@@ -37,16 +67,33 @@ func _show_players() -> void:
 		_players.remove_child(child)
 		child.queue_free()
 	for member in _lobby.members:
-		var label : Label = Label.new()
-		label.text = member.name
-		if member.id == _lobby.session.host_id and not _lobby.single_player:
-			label.text += "   (host)"
-		_players.add_child(label)
+		var row : HBoxContainer = HBoxContainer.new()
+		var name_label : Label = Label.new()
+		name_label.text = member.name
+		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		row.add_child(name_label)
+		var mark : Label = Label.new()
+		if member.id == _lobby.session.host_id:
+			mark.text = "" if _lobby.single_player else "Host"
+		elif _lobby.session.is_member_ready(member.id):
+			mark.text = "Ready"
+			mark.add_theme_color_override("font_color", READY_COLOR)
+		row.add_child(mark)
+		_players.add_child(row)
 
 
 func _on_start_pressed() -> void:
 	if not _lobby.game_manager.is_game_loaded: #(a second press before the menu hides)
 		_lobby.trigger_request_begin_game()
+
+
+func _on_ready_pressed() -> void:
+	_lobby.session.set_ready(not _lobby.session.is_member_ready(multiplayer.get_unique_id()))
+
+
+func _on_settings_chosen(settings : Dictionary) -> void:
+	_lobby.trigger_set_match_settings(settings)
 
 
 func _on_leave_pressed() -> void:

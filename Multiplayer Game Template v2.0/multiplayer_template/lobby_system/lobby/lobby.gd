@@ -335,24 +335,27 @@ func trigger_request_begin_game() -> void: #from client to server
 @rpc("reliable", "any_peer", "call_local")
 func request_begin_game() -> void:
 	if is_master:
-		if is_member_authority(multiplayer.get_remote_sender_id()):
+		if is_member_authority(multiplayer.get_remote_sender_id()) and session.can_start():
 			trigger_begin_game()
 
 	
-var match_settings : Dictionary = {} ## what the host chose for the next match (any options your game needs). The master lobby sends it to every peer as the match begins
+var match_settings : Dictionary = {} ## what the host chose for the next match (any options your game needs). The new menu's lobby screen shows it to everyone as it changes (see MatchSettingsPanel), and the master lobby sends it to every peer as the match begins
+const MAX_MATCH_SETTINGS_BYTES : int = 4096
 
 
 func trigger_set_match_settings(settings : Dictionary) -> void: #from the host to the master lobby
 	if is_master:
 		match_settings = settings
+		session.push_state()
 	else:
 		set_match_settings.rpc_id(1, settings)
 
 
 @rpc("reliable", "any_peer")
 func set_match_settings(settings : Dictionary) -> void:
-	if is_master and is_member_authority(multiplayer.get_remote_sender_id()):
+	if is_master and is_member_authority(multiplayer.get_remote_sender_id()) and not session.in_match and var_to_bytes(settings).size() <= MAX_MATCH_SETTINGS_BYTES:
 		match_settings = settings
+		session.push_state()
 
 
 @rpc("reliable")

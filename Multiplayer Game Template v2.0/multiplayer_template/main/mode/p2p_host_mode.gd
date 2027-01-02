@@ -139,6 +139,10 @@ func leave_lobby() -> void:
 	lobby.leave_lobby()
 	
 	
+func quit_match() -> void: #the lobby runs on this player's computer, so the match ends for everyone
+	lobby.trigger_request_end_game()
+
+
 func get_additional_lobby_args() -> Array[String]:
 	var args : Array[String] = ["--name " + lobby_name]
 	if lobby_lan_broadcast:

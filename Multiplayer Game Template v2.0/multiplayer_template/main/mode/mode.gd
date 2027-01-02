@@ -16,6 +16,13 @@ func close() -> void:
 		Main.main.mode = null
 
 
+##The player's Quit button in a match: takes this player out of it. Everyone else plays on (the host ends the match for everyone with
+##lobby.trigger_request_end_game() instead).
+func quit_match() -> void:
+	if has_method("leave_lobby"):
+		call("leave_lobby")
+
+
 ##Adds one of this mode's nodes to Main under the name it already has. RPCs find their node by its path, so a mode's networked nodes (Lobby,
 ##Matchmaker, LobbyManager...) must be called the same on every peer. If the name was taken, Godot would have renamed it ("Matchmaker2") and its
 ##RPCs would silently go nowhere, so that is warned about.

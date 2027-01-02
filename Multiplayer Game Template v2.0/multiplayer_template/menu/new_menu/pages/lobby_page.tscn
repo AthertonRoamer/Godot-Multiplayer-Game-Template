@@ -143,7 +143,6 @@ alignment = 1
 unique_name_in_owner = true
 custom_minimum_size = Vector2(200, 0)
 layout_mode = 2
-disabled = true
 text = "Ready"
 
 [node name="Start" type="Button" parent="VBox/Buttons"]
@@ -167,5 +166,6 @@ layout_mode = 2
 size_flags_horizontal = 4
 text = "Leave Lobby"
 
+[connection signal="pressed" from="VBox/Buttons/Ready" to="." method="_on_ready_pressed"]
 [connection signal="pressed" from="VBox/Buttons/Start" to="." method="_on_start_pressed"]
 [connection signal="pressed" from="VBox/Leave" to="." method="_on_leave_pressed"]
