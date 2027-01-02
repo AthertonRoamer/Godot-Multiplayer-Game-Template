@@ -194,7 +194,7 @@ func change_member_id(old_id : int, new_id : int) -> void:
 	if multiplayer.get_peers().has(old_id): #this side hadn't noticed that the old connection is dead. Cut it now, as it would never answer a goodbye
 		multiplayer.multiplayer_peer.disconnect_peer(old_id, true)
 		multiplayer.multiplayer_peer.peer_disconnected.emit(old_id) #(forcing it skips the signal)
-	get_lobby_manager().submit_update()
+	_on_stats_changed() #(the lobby manager gets the new id, and the returning member the lobby's name and size, which it forgot)
 	update_remote_lobby_member_data.rpc(get_serialized_members())
 	alert_accpetance.rpc_id(new_id)
 

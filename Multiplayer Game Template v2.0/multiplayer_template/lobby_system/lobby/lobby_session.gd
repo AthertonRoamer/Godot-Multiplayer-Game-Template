@@ -163,7 +163,7 @@ func _receive_from(id : int, message : Dictionary) -> void: #on the lobby
 		"join":
 			_receive_join(id, message)
 		"leave":
-			lobby.remove_member_by_id(id)
+			_receive_leave(id)
 		"ready":
 			_receive_ready(id, bool(message.get("ready", false)))
 		"start_anyway":
@@ -237,6 +237,13 @@ func _receive_join(id : int, message : Dictionary) -> void:
 	member.id = id
 	member.name = lobby.get_unique_member_name(member.name)
 	lobby.register_new_member(member)
+
+
+func _receive_leave(id : int) -> void: #they close the connection themselves right after this, and that removes them
+	_player_ids.erase(id) #(so their spot isn't held)
+	await get_tree().create_timer(1.0).timeout
+	if lobby.has_member_with_id(id):
+		lobby.remove_member_by_id(id)
 
 
 ##Lobby: a member's connection is gone. Returns whether their spot is held, so they can come back to it; otherwise they are to be removed.

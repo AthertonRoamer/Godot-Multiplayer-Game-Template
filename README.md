@@ -11,7 +11,7 @@ Menus:<br>
     Menu and lobby limits and timers are in the configuration, under Lobby > Limits and Timers <br>
     Match settings: make a scene whose root extends MatchSettingsPanel and set it as match_settings_scene in the configuration. The game reads lobby.match_settings. demo_games/demo_match_settings is an example (the background color) <br>
     In a match, Main.mode.quit_match() takes out only this player; lobby.trigger_request_end_game() ends it for everyone (host only) <br>
-    What the new menu adds to the network is in LobbySession (on the lobby: joining, host, ready, chat) and LobbyService (on the dedicated server: creating, codes, the queue). The dedicated server has to run this version for the new menu's online screen to work <br>
+    What the new menu adds to the network is in LobbySession (on the lobby: joining, host, ready, chat) and LobbyService (on the dedicated server: creating, codes, the queue, closing idle lobbies). A lobby recognizes a returning player by PlayerId, saved in user://player_id.cfg. The dedicated server has to run this version for the new menu's online screen to work <br>
 <br>
 Single Player (old menu; the new menu uses single_player_autoplay in the configuration instead of auto_start):<br>
     The start menu (menu/start_menu) offers Single Player and Multiplayer. Multiplayer opens the configuration's multiplayer_menu_scene; leave it unset to only offer Single Player <br>
