@@ -26,6 +26,8 @@ var _clients : Dictionary = {} #server: peer id -> true, the clients that said h
 var _lobbies : Dictionary = {} #server: lobby port -> {key, owner, code, public}
 var _queue : Array[int] = [] #server: the peer ids in line for a lobby, first come, first served
 var _offers : Dictionary = {} #server: peer id -> msec when it runs out. Each has left the line and has a slot held for it
+var _idle_since : Dictionary = {} #server: lobby id -> msec when it started or its last match ended. Not in a match
+var _closing_at : Dictionary = {} #server: lobby id -> msec when it closes to make room for the line. Its players have been warned
 var _last_code_try : Dictionary = {} #server: peer id -> msec, so codes can't be guessed quickly
 
 const CODE_LETTERS : String = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789" #without the ones that look alike
@@ -36,6 +38,7 @@ func _ready() -> void:
 		matchmaker.database.data_changed.connect(_on_lobbies_changed)
 		var queue_timer : Timer = Timer.new() #(offers run out, and a lobby that failed to launch frees its slot without the list changing)
 		queue_timer.timeout.connect(_serve_queue)
+		queue_timer.timeout.connect(_close_idle_lobbies)
 		add_child(queue_timer)
 		queue_timer.start(0.5)
 		Network.peer_disconnected.connect(_on_client_left)
@@ -160,6 +163,40 @@ func _serve_queue() -> void:
 		_send_info_to_all()
 
 
+##While players are in line, the lobbies that have gone longest without a match close to make room: as many as there are players waiting, each after
+##a warning. A lobby that starts a match, or isn't needed any more because the line got shorter, stays.
+func _close_idle_lobbies() -> void:
+	var now : int = Time.get_ticks_msec()
+	var idle_time : int = int(Main.main.configuration.idle_lobby_time * 1000.0)
+	var warning_time : int = int(Main.main.configuration.idle_lobby_warning_time * 1000.0)
+	var candidates : Array = _idle_since.keys().filter(func(id : int) -> bool: return now - _idle_since[id] >= idle_time - warning_time)
+	candidates.sort_custom(func(a : int, b : int) -> bool: return _idle_since[a] < _idle_since[b])
+	candidates.resize(mini(candidates.size(), _queue.size()))
+	for id : int in _closing_at.keys():
+		if not id in candidates:
+			_closing_at.erase(id)
+			if matchmaker.database.get_data_by_id(id) != null:
+				_manager().set_closing.rpc_id(id, -1.0)
+	for id : int in candidates:
+		if not _closing_at.has(id):
+			_closing_at[id] = maxi(_idle_since[id] + idle_time, now + warning_time)
+			_manager().set_closing.rpc_id(id, (_closing_at[id] - now) / 1000.0)
+		elif now >= _closing_at[id]:
+			_manager().set_closing.rpc_id(id, 0.0)
+
+
+func _update_idle_lobbies() -> void:
+	var lobbies : Dictionary = matchmaker.database.data
+	for id : int in _idle_since.keys():
+		if not lobbies.has(id):
+			_idle_since.erase(id)
+	for id : int in lobbies:
+		if not lobbies[id].stats.available_to_join: #in a match
+			_idle_since.erase(id)
+		elif not _idle_since.has(id):
+			_idle_since[id] = Time.get_ticks_msec()
+
+
 func _is_waiting_for_lobby(id : int) -> bool: #a lobby it asked for is still starting up
 	return _lobbies.values().any(func(lobby : Dictionary) -> bool: return lobby["owner"] == id)
 
@@ -243,6 +280,7 @@ func _find_lobby(port : int) -> LobbyData:
 
 
 func _on_lobbies_changed() -> void:
+	_update_idle_lobbies()
 	for port : int in _lobbies.keys():
 		var running : bool = _find_lobby(port) != null
 		if running and _lobbies[port]["owner"] != 0: #it has just started: its creator can go in

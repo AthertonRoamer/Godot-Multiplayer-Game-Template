@@ -6,7 +6,7 @@ extends Node
 ##
 ##Messages are dictionaries with a "type":
 ##  client -> lobby:  join {member, identity, key or code} | ready {ready} | chat {text} | start_anyway
-##  lobby -> client:  sent_away {reason} | state {host, in_match, ready, settings, code, countdown} | chat {name, text}
+##  lobby -> client:  sent_away {reason} | state {host, in_match, ready, settings, code, countdown, closes_in} | chat {name, text}
 
 signal changed #the host, who is ready, the match settings, or whether a match is running
 signal chat_received(player_name : String, text : String)
@@ -26,6 +26,7 @@ var _starting_anyway : bool = false #lobby: the players who weren't ready are on
 
 var creator_key : String = "" #only who has this key may join first, so the player who created the lobby is its host. Empty: anyone may
 var close_with_host : bool = false #LAN: the lobby runs on the host's computer, so it closes when the host leaves
+var _closing_at : int = 0 #msec when the server closes this lobby to make room for the lobby queue, unless a match starts. 0: it doesn't
 var _closing : bool = false
 var _creator_arrived : bool = false
 var _session_members : Dictionary = {} #lobby: peer id -> true, the members who joined through this node and so understand its messages
@@ -77,7 +78,7 @@ func is_member_ready(id : int) -> bool:
 
 ##Whether Start Game may be pressed: every player but the host is ready, and no match is running.
 func can_start() -> bool:
-	if in_match or _starting_anyway:
+	if in_match or _starting_anyway or _closing:
 		return false
 	for member in lobby.members:
 		if member.id != host_id and not is_member_ready(member.id):
@@ -88,6 +89,11 @@ func can_start() -> bool:
 ##Seconds until the host may start without the players who aren't ready, 0 once they may, or -1 while too few are ready.
 func get_countdown() -> float:
 	return -1.0 if _countdown_end == 0 else maxf(0.0, (_countdown_end - Time.get_ticks_msec()) / 1000.0)
+
+
+##Seconds until the server closes this lobby because players are waiting for one, or -1 if it isn't going to.
+func get_closing_time() -> float:
+	return -1.0 if _closing_at == 0 or in_match else maxf(0.0, (_closing_at - Time.get_ticks_msec()) / 1000.0)
 
 
 func start_anyway() -> void: #on the host's client: removes everyone who isn't ready, and starts the match
@@ -106,6 +112,8 @@ func send_chat(text : String) -> void:
 func closed_reason() -> String:
 	if in_match or _starting_anyway:
 		return "Match already started"
+	if _closing:
+		return "Lobby no longer exists"
 	if lobby.members.size() >= lobby.stats.max_members:
 		return "Lobby is full"
 	if creator_key != "" and not _creator_arrived:
@@ -156,7 +164,7 @@ func push_state() -> void: #on the lobby: tells every member how things stand
 		return
 	_update_countdown()
 	var state : Dictionary = {"type": "state", "host": host_id, "in_match": in_match, "ready": ready_members.keys(), "settings": lobby.match_settings,
-			"code": join_code, "countdown": get_countdown()}
+			"code": join_code, "countdown": get_countdown(), "closes_in": get_closing_time()}
 	_send_to_members(state)
 	changed.emit()
 
@@ -167,6 +175,8 @@ func _apply_state(state : Dictionary) -> void:
 	join_code = str(state.get("code", ""))
 	var countdown : float = float(state.get("countdown", -1.0))
 	_countdown_end = 0 if countdown < 0.0 else Time.get_ticks_msec() + int(countdown * 1000.0)
+	var closes_in : float = float(state.get("closes_in", -1.0))
+	_closing_at = 0 if closes_in < 0.0 else Time.get_ticks_msec() + int(closes_in * 1000.0)
 	ready_members.clear()
 	for id in state.get("ready", []):
 		ready_members[id] = true
@@ -239,7 +249,7 @@ func _update_countdown() -> void:
 
 
 func _receive_start_anyway(id : int) -> void:
-	if id != host_id or in_match or _starting_anyway or get_countdown() != 0.0:
+	if id != host_id or in_match or _starting_anyway or _closing or get_countdown() != 0.0:
 		return
 	_starting_anyway = true #nobody can join or get ready from here on
 	var leaving : Array[int] = []
@@ -300,13 +310,27 @@ func _on_member_left(member : LobbyMember) -> void:
 	push_state()
 
 
-##LAN: the host has left, or its game has closed or crashed. Tells everyone and closes this lobby's process.
+##LAN: the host has left, or its game has closed or crashed.
 func close_for_host() -> void:
+	_close_lobby("Host left the game")
+
+
+##On the lobby, from the server: see LobbyManager.set_closing.
+func set_closing(seconds : float) -> void:
+	if seconds == 0.0 and not in_match and not _starting_anyway:
+		_close_lobby("This lobby closed because no match was started")
+		return
+	_closing_at = 0 if seconds <= 0.0 else Time.get_ticks_msec() + int(seconds * 1000.0)
+	push_state()
+
+
+##Tells everyone why, and closes this lobby's process.
+func _close_lobby(reason : String) -> void:
 	if _closing:
 		return
 	_closing = true
-	Main.output("The host left, closing")
-	_send_to_members({"type": "sent_away", "reason": "Host left the game"})
+	Main.output("Closing: " + reason)
+	_send_to_members({"type": "sent_away", "reason": reason})
 	await get_tree().create_timer(0.5).timeout #(time for the message to arrive)
 	get_tree().root.propagate_notification(NOTIFICATION_WM_CLOSE_REQUEST)
 
@@ -335,5 +359,6 @@ func _reset() -> void: #on a client: no longer in a lobby
 	in_match = false
 	join_code = ""
 	_countdown_end = 0
+	_closing_at = 0
 	ready_members.clear()
 	lobby.match_settings = {}

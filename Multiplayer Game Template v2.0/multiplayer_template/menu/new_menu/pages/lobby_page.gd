@@ -59,6 +59,7 @@ func _update() -> void:
 	_ready_button.text = "Not Ready" if session.is_member_ready(multiplayer.get_unique_id()) else "Ready"
 	_hint.visible = not _lobby.single_player
 	_show_countdown()
+	_show_close_warning()
 	if _match_settings != null:
 		_match_settings.show_settings(_lobby.match_settings, session.is_host() and not session.in_match)
 	_show_players()
@@ -67,12 +68,20 @@ func _update() -> void:
 func _process(_delta : float) -> void: #the countdown runs between the lobby's messages
 	if is_visible_in_tree() and is_instance_valid(_lobby):
 		_show_countdown()
+		_show_close_warning()
 
 
 func _show_countdown() -> void:
 	_hint.text = _hint_text()
 	var session : LobbySession = _lobby.session
 	_start_anyway.visible = session.is_host() and session.get_countdown() == 0.0 and not session.in_match and not session.can_start()
+
+
+func _show_close_warning() -> void:
+	var seconds : int = ceili(_lobby.session.get_closing_time())
+	%CloseWarning.visible = seconds >= 0
+	@warning_ignore("integer_division")
+	%CloseWarning.text = "Players are waiting for a lobby. This one will close in %d:%02d unless a match starts." % [seconds / 60, seconds % 60]
 
 
 func _hint_text() -> String:

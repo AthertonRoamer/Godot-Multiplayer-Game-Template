@@ -130,6 +130,13 @@ func submit_updated_lobby_data(data : Dictionary) -> void:
 		Main.main.mode.lobby_database.update_data_from_dictionary(data)
 		
 		
+##From the master to one lobby: it closes in this many seconds to make room, unless a match starts. 0: now. Below 0: not any more.
+@rpc("reliable")
+func set_closing(seconds : float) -> void:
+	if not is_master:
+		Main.mode.lobby.session.set_closing(seconds)
+
+
 ##WebRTC signaling for a client joining this satellite's lobby, passed on by the master's SignalingCoordinator (the lobby process has no
 ##socket of its own for it). The answers go back through relay_to_client.
 @rpc("reliable")
