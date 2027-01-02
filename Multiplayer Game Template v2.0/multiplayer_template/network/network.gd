@@ -84,6 +84,7 @@ func _ready():
 	
 	
 func _on_page_hide(_args : Array) -> void:
+	Main.main.about_to_quit.emit() #(a lobby would hold this player's spot otherwise)
 	close_peer()
 
 

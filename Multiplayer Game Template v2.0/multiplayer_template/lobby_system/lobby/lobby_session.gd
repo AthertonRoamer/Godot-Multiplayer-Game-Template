@@ -1,12 +1,12 @@
 class_name LobbySession
 extends Node
 ##What the new menu adds to a lobby: joining with a reason when it's refused, who the host is, who is ready, the match settings as they change,
-##the join code and the chat. It is a node of its own, with just two RPCs that carry typed messages, so Lobby's own RPCs stay as they were: a server or client without this node still works with the old menu, and another
+##the join code, the chat, and holding the spot of a player who lost the connection. It is a node of its own, with just two RPCs that carry typed messages, so Lobby's own RPCs stay as they were: a server or client without this node still works with the old menu, and another
 ##version of the game can still be told that it is another version.
 ##
 ##Messages are dictionaries with a "type":
-##  client -> lobby:  join {member, identity, key or code} | ready {ready} | chat {text} | start_anyway
-##  lobby -> client:  sent_away {reason} | state {host, in_match, ready, settings, code, countdown, closes_in} | chat {name, text}
+##  client -> lobby:  join {member, identity, player_id, key or code or (rejoin, was)} | leave | ready {ready} | chat {text} | start_anyway
+##  lobby -> client:  sent_away {reason} | state {host, in_match, ready, settings, code, countdown, closes_in, away} | chat {name, text}
 
 signal changed #the host, who is ready, the match settings, or whether a match is running
 signal chat_received(player_name : String, text : String)
@@ -19,6 +19,9 @@ var ready_members : Dictionary = {} #peer id -> true. Members from the old menu,
 
 var join_code : String = "" #what the other players type to get in (online only)
 var is_private : bool = false #on the lobby: nobody gets in without the code
+
+var away_members : Dictionary = {} #peer id -> true, the members who lost the connection and whose spot is held
+var _player_ids : Dictionary = {} #lobby: peer id -> PlayerId. Never sent to anyone
 
 var _countdown_end : int = 0 #msec when the host may start without the players who aren't ready. 0: no countdown
 var _countdown_timer : Timer #lobby
@@ -56,16 +59,29 @@ func _ready() -> void:
 		_answer_timer.timeout.connect(_on_no_answer)
 		add_child(_answer_timer)
 		lobby.accepted_into_lobby.connect(_answer_timer.stop)
-		Network.peer_closed.connect(_reset)
+		Network.peer_closed.connect(reset)
+		Main.main.about_to_quit.connect(say_goodbye)
 
 
 ##On a client connected to the lobby: asks to become a member. how is what it needs to show to get in: {"key"} for the lobby's creator, {"code"} for who
-##joins by code.
+##joins by code, or {"rejoin", "was"} for who lost the connection, was being the peer id they had.
 func request_join(member : LobbyMember, how : Dictionary) -> void:
 	_answer_timer.start(Main.main.configuration.join_answer_timeout)
-	var message : Dictionary = {"type": "join", "member": member.serialize_to_dictionary(), "identity": GameVersion.identity()}
+	var message : Dictionary = {"type": "join", "member": member.serialize_to_dictionary(), "identity": GameVersion.identity(),
+			"player_id": PlayerId.get_id()}
 	message.merge(how)
 	_to_lobby.rpc_id(1, message)
+
+
+##On a client, right before it leaves on purpose: without this the lobby would hold its spot.
+func say_goodbye() -> void:
+	if lobby.is_master or host_id == 0 or in_match or multiplayer.multiplayer_peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
+		return
+	_to_lobby.rpc_id(1, {"type": "leave"})
+	for i in 6: #the message has to be gone, and arrive in an earlier frame, before the connection closes
+		multiplayer.multiplayer_peer.poll()
+		OS.delay_msec(10)
+	host_id = 0
 
 
 func is_host() -> bool: #whether the player on this peer is the host
@@ -146,6 +162,8 @@ func _receive_from(id : int, message : Dictionary) -> void: #on the lobby
 	match str(message.get("type", "")):
 		"join":
 			_receive_join(id, message)
+		"leave":
+			lobby.remove_member_by_id(id)
 		"ready":
 			_receive_ready(id, bool(message.get("ready", false)))
 		"start_anyway":
@@ -156,6 +174,8 @@ func _receive_from(id : int, message : Dictionary) -> void: #on the lobby
 
 func _send_to_members(message : Dictionary) -> void:
 	for id : int in _session_members:
+		if away_members.has(id):
+			continue
 		_to_member.rpc_id(id, message)
 
 
@@ -164,7 +184,7 @@ func push_state() -> void: #on the lobby: tells every member how things stand
 		return
 	_update_countdown()
 	var state : Dictionary = {"type": "state", "host": host_id, "in_match": in_match, "ready": ready_members.keys(), "settings": lobby.match_settings,
-			"code": join_code, "countdown": get_countdown(), "closes_in": get_closing_time()}
+			"code": join_code, "countdown": get_countdown(), "closes_in": get_closing_time(), "away": away_members.keys()}
 	_send_to_members(state)
 	changed.emit()
 
@@ -177,6 +197,9 @@ func _apply_state(state : Dictionary) -> void:
 	_countdown_end = 0 if countdown < 0.0 else Time.get_ticks_msec() + int(countdown * 1000.0)
 	var closes_in : float = float(state.get("closes_in", -1.0))
 	_closing_at = 0 if closes_in < 0.0 else Time.get_ticks_msec() + int(closes_in * 1000.0)
+	away_members.clear()
+	for id in state.get("away", []):
+		away_members[id] = true
 	ready_members.clear()
 	for id in state.get("ready", []):
 		ready_members[id] = true
@@ -194,6 +217,11 @@ func _receive_join(id : int, message : Dictionary) -> void:
 	var reason : String = ""
 	if identity != GameVersion.identity():
 		reason = GameVersion.mismatch_text(GameVersion.game_name(), GameVersion.game_version(), identity.get_slice("\n", 0), identity.get_slice("\n", 1))
+	elif _find_spot(message) != 0:
+		_give_spot_back(_find_spot(message), id)
+		return
+	elif message.has("rejoin"):
+		reason = "Lost connection"
 	elif not is_creator:
 		reason = closed_reason()
 		if is_private and str(message.get("code", "")) != join_code:
@@ -203,11 +231,56 @@ func _receive_join(id : int, message : Dictionary) -> void:
 		return
 	_creator_arrived = _creator_arrived or is_creator
 	_session_members[id] = true
+	_player_ids[id] = str(message.get("player_id", "")).left(64)
 	var data = message.get("member")
 	var member : LobbyMember = Lobby.lobby_member_class.desirialize_from_dictionary(data if data is Dictionary else {})
 	member.id = id
 	member.name = lobby.get_unique_member_name(member.name)
 	lobby.register_new_member(member)
+
+
+##Lobby: a member's connection is gone. Returns whether their spot is held, so they can come back to it; otherwise they are to be removed.
+func hold_spot(id : int) -> bool:
+	if in_match or _starting_anyway or _closing or _player_ids.get(id, "") == "" or (close_with_host and id == host_id):
+		return false
+	Main.output("Holding the spot of member " + str(id))
+	away_members[id] = true
+	ready_members.erase(id)
+	get_tree().create_timer(Main.main.configuration.reconnect_time).timeout.connect(_on_hold_ended.bind(id))
+	push_state()
+	return true
+
+
+func _on_hold_ended(id : int) -> void:
+	if away_members.has(id):
+		lobby.remove_member_by_id(id)
+
+
+##The member whose spot this join message may take back, as the peer id they had, or 0. Somebody who says which one they were gets that one, also
+##when this side hasn't noticed yet that the connection is gone.
+func _find_spot(message : Dictionary) -> int:
+	var player_id : String = str(message.get("player_id", ""))
+	if player_id == "" or in_match or _starting_anyway or _closing:
+		return 0
+	var was : int = int(message.get("was", 0))
+	if lobby.has_member_with_id(was) and _player_ids.get(was, "") == player_id:
+		return was
+	for id : int in away_members:
+		if _player_ids[id] == player_id:
+			return id
+	return 0
+
+
+func _give_spot_back(old_id : int, new_id : int) -> void:
+	Main.output("Member %d is back as %d" % [old_id, new_id])
+	_player_ids[new_id] = _player_ids[old_id]
+	_session_members[new_id] = true
+	for per_member : Dictionary in [_player_ids, _session_members, _last_chat, ready_members, away_members]:
+		per_member.erase(old_id)
+	if host_id == old_id:
+		host_id = new_id
+	lobby.change_member_id(old_id, new_id)
+	push_state()
 
 
 ##Tells a client why it can't come in, then drops it.
@@ -256,7 +329,7 @@ func _receive_start_anyway(id : int) -> void:
 	for member in lobby.members:
 		if member.id != host_id and not is_member_ready(member.id):
 			leaving.append(member.id)
-			if _session_members.has(member.id):
+			if _session_members.has(member.id) and not away_members.has(member.id):
 				_to_member.rpc_id(member.id, {"type": "sent_away", "reason": "The host started the match while you weren't ready"})
 	for i in 10: #they leave by themselves once they have been told
 		if not leaving.any(lobby.has_member_with_id):
@@ -302,6 +375,8 @@ func _on_member_joined(member : LobbyMember) -> void:
 func _on_member_left(member : LobbyMember) -> void:
 	_session_members.erase(member.id)
 	_last_chat.erase(member.id)
+	_player_ids.erase(member.id)
+	away_members.erase(member.id)
 	if close_with_host and member.id == host_id:
 		close_for_host()
 		return
@@ -353,12 +428,13 @@ func _on_match_running(running : bool) -> void:
 	push_state()
 
 
-func _reset() -> void: #on a client: no longer in a lobby
+func reset() -> void: #on a client: no longer in a lobby
 	_answer_timer.stop()
 	host_id = 0
 	in_match = false
 	join_code = ""
 	_countdown_end = 0
 	_closing_at = 0
+	away_members.clear()
 	ready_members.clear()
 	lobby.match_settings = {}

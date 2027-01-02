@@ -188,6 +188,17 @@ func alert_accpetance() -> void:
 		accepted_into_lobby.emit()
 	
 	
+##On the master lobby: a member who lost the connection is back, as another peer. They keep their place in the list, and with it the authority.
+func change_member_id(old_id : int, new_id : int) -> void:
+	get_member_by_id(old_id).id = new_id
+	if multiplayer.get_peers().has(old_id): #this side hadn't noticed that the old connection is dead. Cut it now, as it would never answer a goodbye
+		multiplayer.multiplayer_peer.disconnect_peer(old_id, true)
+		multiplayer.multiplayer_peer.peer_disconnected.emit(old_id) #(forcing it skips the signal)
+	get_lobby_manager().submit_update()
+	update_remote_lobby_member_data.rpc(get_serialized_members())
+	alert_accpetance.rpc_id(new_id)
+
+
 func remove_member_by_id(id : int) -> void:
 	if not is_master:
 		return
@@ -271,7 +282,7 @@ func clear_unregistered_peers() -> void: #if peer isn't a member, kick it. Could
 
 
 func _on_peer_disconnected(id) -> void:
-	if has_member_with_id(id):
+	if has_member_with_id(id) and not session.hold_spot(id):
 		remove_member_by_id(id)
 		
 		
@@ -464,6 +475,7 @@ func leave_lobby() -> void:
 	if is_master:
 		push_warning("Master lobby cannot leave lobby")
 		return
+	session.say_goodbye()
 	Network.close_peer()
 	if game_manager.in_game:
 		end_game()

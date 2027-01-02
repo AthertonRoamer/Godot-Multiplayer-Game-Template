@@ -31,10 +31,22 @@ func watch_match(lobby : Lobby) -> void:
 	if not lobby.game_manager.starting_game.is_connected(_on_game_starting):
 		lobby.game_manager.starting_game.connect(_on_game_starting)
 		lobby.game_manager.ending_game.connect(_on_game_ending)
+	if Main.mode is ClientMode and not Main.mode.reconnecting_started.is_connected(_on_reconnecting_started):
+		Main.mode.reconnecting_started.connect(_on_reconnecting_started)
+
+
+func _on_reconnecting_started() -> void: #the page that connected to the lobby hears how it ends, and opens the lobby or itself
+	_holder.open_menu("reconnecting")
+
+
+func cancel_reconnecting() -> void:
+	if Main.mode is ClientMode:
+		Main.mode.stop_reconnecting()
 
 
 func open_lobby() -> void:
-	$SubMenuHolder/LobbyPage.clear_chat()
+	if _holder.active_menu.menu_name != "reconnecting": #(back in the same lobby, the chat stays)
+		$SubMenuHolder/LobbyPage.clear_chat()
 	_holder.open_menu("lobby")
 
 

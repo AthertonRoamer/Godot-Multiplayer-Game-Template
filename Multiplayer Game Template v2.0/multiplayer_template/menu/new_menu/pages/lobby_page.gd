@@ -112,7 +112,9 @@ func _show_players() -> void:
 		name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		row.add_child(name_label)
 		var mark : Label = Label.new()
-		if member.id == _lobby.session.host_id:
+		if _lobby.session.away_members.has(member.id):
+			mark.text = "Reconnecting..."
+		elif member.id == _lobby.session.host_id:
 			mark.text = "" if _lobby.single_player else "Host"
 		elif _lobby.session.is_member_ready(member.id):
 			mark.text = "Ready"

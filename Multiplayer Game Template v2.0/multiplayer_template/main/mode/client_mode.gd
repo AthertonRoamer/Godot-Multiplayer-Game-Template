@@ -27,6 +27,13 @@ var custom_noray_ip : String = ""
 var session_join : Dictionary = {} #new menu: what this client shows the lobby to get in (LobbySession.request_join). Empty: it joins the old menu's way
 var leave_message : String = "" #new menu: why this client is no longer in its lobby, if it didn't choose to leave
 
+signal reconnecting_started #new menu: the connection to the lobby is lost, and this client tries to get back in. accepted_into_lobby or left_lobby follows
+var reconnecting : bool = false
+var _reconnect_attempt_failed : bool = false
+var _lobby_address : String = "" #the lobby this client is in, or on its way to
+var _lobby_port : int = 0
+var _id_in_lobby : int = 0 #this client's peer id as a member, or 0 before it is one
+
 var _created_test_lobby : bool = false #--create-lobby has been acted on
 var _pending_lobby_port : int = -1 #a lobby the server is starting for this client, which it joins as soon as the lobby shows up
 
@@ -59,6 +66,8 @@ func open() -> void:
 
 	
 func close() -> void:
+	reconnecting = false
+	lobby.session.say_goodbye()
 	Network.close_peer()
 	close_local_client()
 	_free_noray_manager()
@@ -176,6 +185,7 @@ func join_through_session(ip : String, port : int, how : Dictionary = {}) -> voi
 	session_join = how.duplicate()
 	session_join["through_session"] = true
 	leave_message = ""
+	_id_in_lobby = 0
 	direct_join_lobby(ip, port)
 
 
@@ -189,18 +199,54 @@ func _leave_if_still_there() -> void:
 		leave_lobby()
 
 
+##New menu: keeps trying to get back to this client's spot in the lobby, which holds it for as long.
+func _reconnect() -> void:
+	reconnecting = true
+	lobby.session.reset()
+	session_join["rejoin"] = true
+	session_join["was"] = _id_in_lobby
+	reconnecting_started.emit()
+	var give_up_at : int = Time.get_ticks_msec() + int(Main.main.configuration.reconnect_time * 1000.0)
+	while reconnecting:
+		_reconnect_attempt_failed = false
+		state = CLIENT_STATE.CONNECTING_TO_LOBBY
+		_open_lobby_connection()
+		var attempt_ends_at : int = Time.get_ticks_msec() + int(Main.main.configuration.reconnect_attempt_time * 1000.0)
+		while reconnecting and Time.get_ticks_msec() < mini(attempt_ends_at, give_up_at) and not _reconnect_attempt_failed:
+			await Main.main.get_tree().create_timer(0.2).timeout
+		if reconnecting and Time.get_ticks_msec() >= give_up_at:
+			stop_reconnecting()
+		elif reconnecting:
+			await Main.main.get_tree().create_timer(1.0).timeout
+
+
+func stop_reconnecting() -> void: #out of time, or canceled
+	if reconnecting:
+		Network.close_peer()
+		leave_message = "Lost connection"
+		_left_lobby()
+
+
 ##ip as a lobby gives it: "server" for one of the server's lobbies, which this client reaches the way it reached the server. Over WebRTC that is
 ##through the server's signaling coordinator, which passes the handshake on to the lobby. Any other lobby is ENet.
 func _connect_to_lobby(ip : String, port : int) -> void:
+	Network.close_peer()
+	server_port = Network.port #save server port for rejoining server later
+	matchmaker.active = false
+	_lobby_address = ip
+	_lobby_port = port
+	_open_lobby_connection()
+
+
+func _open_lobby_connection() -> void:
+	var ip : String = _lobby_address
+	var port : int = _lobby_port
 	var through_server : bool = ip == "server" and server_transport == NetworkManager.Transport.WEBRTC
 	if ip == "server":
 		ip = server_ip
 	if ip == "":
 		ip = "127.0.0.1"
-	Network.close_peer()
-	server_port = Network.port #save server port for rejoining server later
 	Network.port = port
-	matchmaker.active = false
 	if through_server:
 		Network.transport = NetworkManager.Transport.WEBRTC
 		Network.initiate_client(ip, WebRTCClient.lobby_target(port))
@@ -219,6 +265,10 @@ func request_membership_in_lobby(member : LobbyMember) -> void:
 		
 		
 func _on_accepted_into_lobby() -> void:
+	reconnecting = false
+	_id_in_lobby = Main.main.multiplayer.get_unique_id()
+	session_join.erase("rejoin")
+	session_join.erase("was")
 	var me : LobbyMember = lobby.get_member_by_id(Main.main.multiplayer.get_unique_id())
 	if me != null:
 		my_member_data.name = me.name #the lobby may have numbered it ("Player 2") if the name was taken
@@ -235,6 +285,9 @@ func leave_lobby() -> void:
 
 
 func _left_lobby() -> void:
+	reconnecting = false
+	_id_in_lobby = 0
+	lobby.session.reset()
 	if server_ip == "": #joined straight to a lobby (noray), so there is no server to go back to
 		Network.port = server_port
 		state = CLIENT_STATE.NOT_CONNECTED
@@ -262,6 +315,9 @@ func _on_connected_to_server() -> void:
 			
 		
 func _on_connection_failed() -> void:
+	if reconnecting:
+		_reconnect_attempt_failed = true
+		return
 	match state:
 		CLIENT_STATE.CONNECTING_TO_SERVER:
 			state = CLIENT_STATE.NOT_CONNECTED
@@ -282,6 +338,12 @@ func _on_disconnected_to_server() -> void:
 		CLIENT_STATE.CONNECTED_TO_SERVER:
 			state = CLIENT_STATE.NOT_CONNECTED
 		CLIENT_STATE.CONNECTED_TO_LOBBY:
+			if reconnecting: #dropped again before it was let in
+				_reconnect_attempt_failed = true
+				return
+			if _id_in_lobby != 0 and not session_join.is_empty() and leave_message == "" and not lobby.session.in_match:
+				_reconnect.call_deferred() #(the lobby hears of the lost connection too, and clears its data)
+				return
 			if lobby.game_manager.is_game_loaded:
 				lobby.end_game()
 			if leave_message == "":

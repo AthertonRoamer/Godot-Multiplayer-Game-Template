@@ -60,6 +60,7 @@ func open() -> void:
 	
 	
 func close() -> void:
+	lobby.session.say_goodbye()
 	Network.close_peer()
 	
 	free_node(lobby)

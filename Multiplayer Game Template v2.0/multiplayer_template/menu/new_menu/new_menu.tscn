@@ -295,4 +295,4 @@ text = "Cancel"
 [connection signal="pressed" from="SubMenuHolder/PlayPage/VBox/Back" to="SubMenuHolder/PlayPage" method="go_back"]
 [connection signal="pressed" from="SubMenuHolder/SettingsPage/VBox/Back" to="SubMenuHolder/SettingsPage" method="go_back"]
 [connection signal="pressed" from="SubMenuHolder/CreditsPage/VBox/Back" to="SubMenuHolder/CreditsPage" method="go_back"]
-[connection signal="pressed" from="SubMenuHolder/ReconnectingPage/VBox/Cancel" to="SubMenuHolder/ReconnectingPage" method="go_back"]
+[connection signal="pressed" from="SubMenuHolder/ReconnectingPage/VBox/Cancel" to="." method="cancel_reconnecting"]
