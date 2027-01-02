@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://multiplayer_template/menu/new_menu/popups/menu_popup.gd" id="1"]
+[ext_resource type="Script" path="res://multiplayer_template/menu/new_menu/popups/change_server_popup.gd" id="1"]
 
 [node name="ChangeServerPopup" type="Control"]
 layout_mode = 3
@@ -74,7 +74,9 @@ text = "Cancel"
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-disabled = true
 text = "Connect"
 
 [connection signal="pressed" from="Center/Panel/Margin/VBox/Buttons/Cancel" to="." method="close_popup"]
+[connection signal="pressed" from="Center/Panel/Margin/VBox/Buttons/Connect" to="." method="_on_connect_pressed"]
+[connection signal="text_submitted" from="Center/Panel/Margin/VBox/ServerAddress" to="." method="_on_connect_pressed" unbinds=1]
+[connection signal="pressed" from="Center/Panel/Margin/VBox/ReturnToDefault" to="." method="_on_return_pressed"]

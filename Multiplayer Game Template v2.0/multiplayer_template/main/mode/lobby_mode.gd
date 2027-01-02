@@ -1,6 +1,8 @@
 class_name LobbyMode
 extends Mode
 
+const SPARE_CONNECTIONS : int = 4 #beyond max_members, so a player a full lobby turns away can be told why
+
 var lobby_manager : LobbyManager
 var lobby : Lobby
 
@@ -37,7 +39,7 @@ func close() -> void:
 	
 func launch_server() -> void:
 	Network.port = lobby.stats.lobby_port
-	Network.max_clients = lobby.stats.max_members
+	Network.max_clients = lobby.stats.max_members + SPARE_CONNECTIONS
 	#WebRTC only when a WebRTC dedicated server launched this lobby (and said so): P2P and LAN lobbies are ENet, whatever the configuration says
 	var webrtc : bool = Main.get_arg_option_parameter("--transport").to_lower() == "webrtc"
 	Network.transport = NetworkManager.Transport.WEBRTC if webrtc else NetworkManager.Transport.ENET

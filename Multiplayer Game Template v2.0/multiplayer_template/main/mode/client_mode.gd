@@ -24,6 +24,9 @@ var noray_manager : NorayManager
 
 var custom_noray_ip : String = ""
 
+var session_join : Dictionary = {} #new menu: what this client shows the lobby to get in (LobbySession.request_join). Empty: it joins the old menu's way
+var leave_message : String = "" #new menu: why this client is no longer in its lobby, if it didn't choose to leave
+
 var _created_test_lobby : bool = false #--create-lobby has been acted on
 var _pending_lobby_port : int = -1 #a lobby the server is starting for this client, which it joins as soon as the lobby shows up
 
@@ -47,6 +50,7 @@ func open() -> void:
 	lobby.authority_acknowleged.connect(_on_authority_acknowleged)
 	lobby.accepted_into_lobby.connect(_on_accepted_into_lobby)
 	add_node(lobby)
+	lobby.session.join_refused.connect(_on_sent_away)
 	
 	Main.output("Opening client mode") 
 	server_port = Network.port #save default port so we can put it back when we close the mode
@@ -83,6 +87,12 @@ func join_server(ip : String, transport : int = -1):
 	_pending_lobby_port = -1 #a lobby asked of another server (or before reconnecting) must not be matched by port on this one
 	matchmaker.active = true #only the server has the lobby list, a lobby doesn't
 	Network.initiate_client(ip)
+
+
+func stop_connecting() -> void: #gives up on a server that hasn't answered
+	if state == CLIENT_STATE.CONNECTING_TO_SERVER:
+		state = CLIENT_STATE.NOT_CONNECTED
+		Network.close_peer()
 
 
 func return_to_server() -> void:
@@ -160,6 +170,25 @@ func join_lobby(data : LobbyData, member_data : LobbyMember = my_member_data) ->
 	_connect_to_lobby(data.stats.ip, data.stats.lobby_port)
 
 
+##How the new menu joins a lobby: through its LobbySession, which says why when it refuses. how: see LobbySession.request_join. ip "server" is a
+##lobby of the server this client is on. However it goes wrong, left_lobby follows, with the reason in leave_message.
+func join_through_session(ip : String, port : int, how : Dictionary = {}) -> void:
+	session_join = how.duplicate()
+	session_join["through_session"] = true
+	leave_message = ""
+	direct_join_lobby(ip, port)
+
+
+func _on_sent_away(reason : String) -> void:
+	leave_message = reason
+	_leave_if_still_there.call_deferred() #not from inside the message that said so
+
+
+func _leave_if_still_there() -> void:
+	if state == CLIENT_STATE.CONNECTED_TO_LOBBY:
+		leave_lobby()
+
+
 ##ip as a lobby gives it: "server" for one of the server's lobbies, which this client reaches the way it reached the server. Over WebRTC that is
 ##through the server's signaling coordinator, which passes the handshake on to the lobby. Any other lobby is ENet.
 func _connect_to_lobby(ip : String, port : int) -> void:
@@ -207,6 +236,7 @@ func leave_lobby() -> void:
 
 func _left_lobby() -> void:
 	if server_ip == "": #joined straight to a lobby (noray), so there is no server to go back to
+		Network.port = server_port
 		state = CLIENT_STATE.NOT_CONNECTED
 	else:
 		return_to_server()
@@ -223,7 +253,10 @@ func _on_connected_to_server() -> void:
 				create_lobby(Main.get_arg_option_parameter("--create-lobby"))
 		CLIENT_STATE.CONNECTING_TO_LOBBY:
 			state = CLIENT_STATE.CONNECTED_TO_LOBBY
-			request_membership_in_lobby(my_member_data)
+			if session_join.is_empty():
+				request_membership_in_lobby(my_member_data)
+			else:
+				lobby.session.request_join(my_member_data, session_join)
 		_:
 			Main.output("Connected to server but state is " + str(state))
 			
@@ -238,6 +271,9 @@ func _on_connection_failed() -> void:
 				state = CLIENT_STATE.NOT_CONNECTED
 			else:
 				return_to_server()
+			if not session_join.is_empty():
+				leave_message = "Couldn't connect to the lobby"
+				left_lobby.emit()
 
 		
 func _on_disconnected_to_server() -> void:
@@ -248,6 +284,8 @@ func _on_disconnected_to_server() -> void:
 		CLIENT_STATE.CONNECTED_TO_LOBBY:
 			if lobby.game_manager.is_game_loaded:
 				lobby.end_game()
+			if leave_message == "":
+				leave_message = "Lost connection"
 			_left_lobby()
 				
 

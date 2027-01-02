@@ -26,6 +26,7 @@ var locked : bool = false:
 var has_authority : bool = false
 
 var game_manager : GameManager
+var session : LobbySession #what the new menu adds to the lobby
 
 #these variables will need be changed if any of those classes are extended with more variables, so that the correct deserializers will be used
 static var lobby_stats_class = LobbyStatsGame
@@ -44,6 +45,11 @@ func _ready() -> void:
 
 	stats = lobby_stats_class.new()
 	parse_args()
+
+	session = LobbySession.new()
+	session.name = "LobbySession" #(RPCs find it by its name)
+	session.lobby = self
+	add_child(session)
 
 	game_manager_scene = Main.main.configuration.game_manager_scene
 
@@ -122,12 +128,12 @@ func request_membership(member_dictionary : Dictionary) -> void:
 		
 		
 func is_new_member_acceptable(_new_member : LobbyMember) -> bool:
-	return stats.current_member_count < stats.max_members
+	return session.closed_reason() == ""
 
 
 func clean_member_name(requested : String) -> String:
-	var cleaned : String = requested.strip_edges().left(LobbyMember.MAX_NAME_LENGTH).strip_edges()
-	return cleaned if cleaned != "" else LobbyMember.DEFAULT_NAME
+	var cleaned : String = requested.strip_escapes().strip_edges().left(Main.main.configuration.max_player_name_length).strip_edges()
+	return cleaned if cleaned != "" else Main.main.configuration.default_player_name
 
 
 ##The name a joining member gets: the one they asked for, or with the lowest free number added if a member already has it
@@ -316,7 +322,7 @@ func has_member_with_id(id : int) -> bool:
 
 #returns whether member has authority to boss lobby around (start/end game etc.)
 func is_member_authority(member_id : int) -> bool:
-	if not is_master:
+	if not is_master or members.is_empty():
 		return false
 	return members[0].id == member_id #default implementation gives authority to first client to join
 

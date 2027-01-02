@@ -1,12 +1,14 @@
 class_name LobbyManager
 extends NetworkManager
 
+const LAUNCH_TIMEOUT : float = 60.0 #seconds a lobby process has to report
+
 var lobby_args : Array[String] = ["--mode lobby"]
 var master_ip : String = "127.0.0.1"
 
 var is_master : bool = false
 var _launching_ports : Array[int] = [] #ports given to lobby processes that haven't reported to the master yet. Ports of lobbies that have are in the lobby database
-var empty_timer : Timer #on a satellite: runs while its lobby has no members, and closes the process when it runs out
+var empty_timer : Timer #on a satellite: runs until the first member joins, and closes the process when it runs out
 
 
 func _ready() -> void:
@@ -37,7 +39,18 @@ func launch_lobby(extra_args : Array[String] = []) -> int: #returns the port the
 	full_lobby_args.append_array(extra_args)
 	print("Launching lobby with these args: ", full_lobby_args)
 	Main.instance_launcher.launch_instance(full_lobby_args)
+	get_tree().create_timer(LAUNCH_TIMEOUT).timeout.connect(_on_launch_timeout.bind(lobby_port))
 	return lobby_port
+
+
+func _on_launch_timeout(port_given : int) -> void: #a lobby process that never reported must not hold its place for good
+	if is_launching(port_given):
+		_launching_ports.erase(port_given)
+		Main.mode.lobby_database.data_changed.emit()
+
+
+func is_launching(lobby_port : int) -> bool: #started, but hasn't reported yet
+	return lobby_port in _launching_ports
 
 
 func get_lobby_count() -> int: #lobbies running or still starting up
@@ -48,7 +61,7 @@ func _on_connection_to_server_failed() -> void:
 	_close_instance() #if satellite lobby fails to reach main lobby manager, kill the instance
 
 
-func _close_when_empty() -> void: #a satellite lobby's process closes once its lobby has had no members for empty_lobby_timeout seconds (counting from launch too)
+func _close_when_empty() -> void: #a satellite lobby's process closes if nobody has joined empty_lobby_timeout seconds after launch, and later as soon as its last member leaves
 	if Main.main.configuration.empty_lobby_timeout <= 0:
 		return
 	empty_timer = Timer.new()
@@ -67,7 +80,8 @@ func _on_lobby_member_joined(_member : LobbyMember) -> void:
 
 func _on_lobby_member_left(_member : LobbyMember) -> void:
 	if Main.mode.lobby.members.is_empty():
-		empty_timer.start()
+		Main.output("Lobby empty, closing")
+		_close_instance()
 
 
 func _on_lobby_empty_too_long() -> void:

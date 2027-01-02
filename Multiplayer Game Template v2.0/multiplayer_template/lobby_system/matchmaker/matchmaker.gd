@@ -10,12 +10,12 @@ signal lobby_launched(port : int) #on a client: the server started the lobby thi
 signal lobby_refused(reason : String) #on a client: the server would not start the lobby this client asked for
 signal game_refused(server_game : String, server_version : String) #on a client: the server runs another game, or another version of it
 
-const MAX_LOBBY_NAME_LENGTH : int = 24
 const GAME_CHECK_TIMEOUT : float = 5.0 #seconds a client has to say which game it is before the server drops it
 const AUTH_ACCEPTED : String = "accepted"
 const AUTH_REFUSED : String = "refused\n" #followed by the server's game identity
 
 var database : LobbyDatabase
+var service : LobbyService #what the new menu uses: free lobbies, creating with settings, join checks
 var is_master : bool = false
 var active : bool = false: #on a client: true while it is (or is getting) connected to the server, false while in a lobby
 	set(v):
@@ -37,6 +37,10 @@ func _ready() -> void:
 		Network.peer_closed.connect(_on_peer_closed)
 		_scene_multiplayer().peer_authenticating.connect(_on_peer_authenticating)
 		active = active
+	service = LobbyService.new()
+	service.name = "LobbyService" #(RPCs find it by its name)
+	service.matchmaker = self
+	add_child(service) #(before _on_data_changed is connected, so it knows a new lobby before the list goes out)
 	database.data_changed.connect(_on_data_changed)
 
 
@@ -49,15 +53,22 @@ func _exit_tree() -> void: #the multiplayer API outlives this node, so it must n
 
 
 static func game_name() -> String:
-	return ProjectSettings.get_setting("application/config/name")
+	return GameVersion.game_name()
 
 
 static func game_version() -> String:
-	return ProjectSettings.get_setting("application/config/version")
+	return GameVersion.game_version()
 
 
 static func game_identity() -> String: #what a client says it is, and what the server compares it to: "<name>\n<version>"
-	return game_name() + "\n" + game_version()
+	return GameVersion.identity()
+
+
+##A lobby name as the server accepts it. Quotes and backslashes go because the name is passed to the lobby's process on its command line.
+static func clean_lobby_name(requested : String) -> String:
+	var cleaned : String = requested.strip_escapes().replace("\"", "'").replace("\\", "/").strip_edges()
+	cleaned = cleaned.left(Main.main.configuration.max_lobby_name_length).strip_edges()
+	return cleaned if cleaned != "" else "Lobby"
 
 
 func _scene_multiplayer() -> SceneMultiplayer:
@@ -95,11 +106,19 @@ func broadcast_lobby_data(data : Array) -> void:
 		database.update_data_from_array(data)
 
 
+func _listed_data() -> Array[Dictionary]: #the lobbies clients may see
+	var listed : Array[Dictionary] = []
+	for data : LobbyData in database.data.values():
+		if service.is_listed(data):
+			listed.append(data.serialize_to_dictionary())
+	return listed
+
+
 @rpc("reliable", "any_peer")
 func request_lobby_data() -> void:
 	if is_master:
 		var id : int = multiplayer.get_remote_sender_id()
-		broadcast_lobby_data.rpc_id(id, database.get_data_as_array())
+		broadcast_lobby_data.rpc_id(id, _listed_data())
 
 
 @rpc("reliable", "any_peer")
@@ -108,13 +127,10 @@ func request_new_lobby(lobby_name : String) -> void:
 		return
 	var id : int = multiplayer.get_remote_sender_id()
 	var server : DedicatedServerMode = Main.mode
-	if server.lobby_manager.get_lobby_count() >= Main.main.configuration.max_server_lobbies:
+	if service.get_free_lobbies() == 0:
 		new_lobby_refused.rpc_id(id, "The server is full, try again later")
 		return
-	lobby_name = lobby_name.strip_edges().left(MAX_LOBBY_NAME_LENGTH)
-	if lobby_name == "":
-		lobby_name = "Lobby"
-	new_lobby_launched.rpc_id(id, server.launch_lobby(["--name " + lobby_name]))
+	new_lobby_launched.rpc_id(id, server.launch_lobby(["--name " + clean_lobby_name(lobby_name)]))
 
 
 @rpc("reliable")
@@ -129,7 +145,7 @@ func new_lobby_refused(reason : String) -> void:
 
 func _on_data_changed() -> void:
 	if is_master:
-		broadcast_lobby_data.rpc(database.get_data_as_array())
+		broadcast_lobby_data.rpc(_listed_data())
 
 
 func _on_connected_to_server() -> void:

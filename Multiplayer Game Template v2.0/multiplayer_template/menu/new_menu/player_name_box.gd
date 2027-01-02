@@ -1,8 +1,15 @@
+class_name PlayerNameBox
 extends LineEdit
 
 ##The player name box. Every screen that has one shows the same name, kept until the game closes.
 
 static var player_name : String = ""
+
+
+##The name to play under: what was typed, or the default name if that is blank.
+static func get_player_name() -> String:
+	var typed : String = player_name.strip_edges()
+	return typed if typed != "" else Main.main.configuration.default_player_name
 
 
 func _ready() -> void:

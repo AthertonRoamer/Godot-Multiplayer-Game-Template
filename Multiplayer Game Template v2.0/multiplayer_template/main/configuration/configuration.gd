@@ -32,13 +32,17 @@ extends Resource
 @export var matchmaker_scene : PackedScene = preload("res://multiplayer_template/lobby_system/matchmaker/matchmaker.tscn")
 
 @export_subgroup("Limits and Timers") #every limit and timer of the menus and lobbies belongs here
-@export var default_player_name : String = "Player" #what the player name box starts as
-@export var max_player_name_length : int = 16
+@export var default_player_name : String = "Player" #what the player name box starts as, and what a blank name becomes
+@export var max_player_name_length : int = 16 #the lobby cuts longer names (the number it adds to a repeated name, "Player 2", can go past it)
 @export var max_lobby_name_length : int = 24
 @export var default_max_players : int = 10 #what a new lobby's max players starts as
 @export var max_players_limit : int = 10 #the most players a lobby can be created for
 @export var max_server_lobbies : int = 3 #how many lobbies a dedicated server runs at once (about 350 MB of RAM each)
-@export var empty_lobby_timeout : float = 60.0 #seconds a lobby launched by a lobby manager may sit with no members before its process closes; 0 or less keeps it open
+@export var empty_lobby_timeout : float = 60.0 #seconds a new lobby waits for its first member before its process closes. Once it has had one, it closes as soon as it is empty. 0 or less: never
+@export var server_connect_timeout : float = 10.0 #seconds the menu tries to reach a server before it says it failed
+@export var join_answer_timeout : float = 8.0 #seconds a lobby or server has to answer a client, and a client has to ask for membership once connected
+@export var lobby_start_timeout : float = 30.0 #seconds the menu waits for a lobby it created to start
+@export var lobby_list_refresh_time : float = 5.0 #seconds between the lobby list refreshing by itself
 
 @export_subgroup("Serialization Scripts")
 @export var lobby_data_script : Script = preload("res://multiplayer_template/lobby_system/lobby_data/lobby_data.gd")

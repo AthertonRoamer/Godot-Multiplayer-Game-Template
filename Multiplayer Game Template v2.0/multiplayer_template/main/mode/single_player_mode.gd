@@ -24,7 +24,7 @@ func open() -> void:
 	add_node(lobby)
 
 	my_member_data = Lobby.lobby_member_class.new()
-	my_member_data.name = LobbyMember.DEFAULT_NAME
+	my_member_data.name = Main.main.configuration.default_player_name
 	my_member_data.version = ProjectSettings.get_setting("application/config/version")
 	lobby.add_local_member(my_member_data)
 

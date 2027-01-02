@@ -50,6 +50,14 @@ layout_mode = 2
 size_flags_horizontal = 4
 text = "Retry"
 
+[node name="Notice" type="Label" parent="VBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.85, 0.5, 1)
+horizontal_alignment = 1
+autowrap_mode = 3
+
 [node name="NameRow" type="HBoxContainer" parent="VBox"]
 layout_mode = 2
 theme_override_constants/separation = 10
@@ -121,6 +129,7 @@ horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="ChangeServer" type="Button" parent="VBox"]
+unique_name_in_owner = true
 layout_mode = 2
 text = "Change Server"
 
@@ -138,6 +147,11 @@ layout_mode = 1
 visible = false
 layout_mode = 1
 
-[connection signal="pressed" from="VBox/CreateLobby" to="CreateLobbyPopup" method="open_popup"]
-[connection signal="pressed" from="VBox/ChangeServer" to="ChangeServerPopup" method="open_popup"]
+[connection signal="pressed" from="VBox/CreateLobby" to="." method="_on_create_pressed"]
+[connection signal="pressed" from="VBox/Retry" to="." method="_on_retry_pressed"]
+[connection signal="pressed" from="VBox/ListHeader/Refresh" to="." method="_on_refresh_pressed"]
+[connection signal="confirmed" from="CreateLobbyPopup" to="." method="_on_create_confirmed"]
+[connection signal="address_entered" from="ChangeServerPopup" to="." method="_connect_to"]
+[connection signal="default_chosen" from="ChangeServerPopup" to="." method="_on_default_chosen"]
+[connection signal="pressed" from="VBox/ChangeServer" to="." method="_on_change_server_pressed"]
 [connection signal="pressed" from="VBox/Back" to="." method="go_back"]

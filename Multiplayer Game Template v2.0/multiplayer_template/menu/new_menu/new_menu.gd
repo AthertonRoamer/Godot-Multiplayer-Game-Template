@@ -10,6 +10,8 @@ extends Control
 func _ready() -> void:
 	if Main.mode is SinglePlayerMode: #--mode single_player goes straight into the match
 		_start_single_player.call_deferred() #(Main is still setting up)
+	elif Main.mode is ClientMode: #--mode client
+		_holder.open_menu.call_deferred("online")
 
 
 func quit_game() -> void:
@@ -22,6 +24,25 @@ func _on_game_starting() -> void: #the menu hides during a match
 
 func _on_game_ending() -> void:
 	visible = true
+
+
+##Hides the menu while this lobby's match runs.
+func watch_match(lobby : Lobby) -> void:
+	if not lobby.game_manager.starting_game.is_connected(_on_game_starting):
+		lobby.game_manager.starting_game.connect(_on_game_starting)
+		lobby.game_manager.ending_game.connect(_on_game_ending)
+
+
+func open_lobby() -> void:
+	_holder.open_menu("lobby")
+
+
+##The Leave Lobby button: back to the screen the player came from.
+func leave_lobby() -> void:
+	if Main.mode is SinglePlayerMode:
+		close_single_player()
+	else:
+		Main.mode.leave_lobby() #(the Online page hears of it through left_lobby, and opens)
 
 
 #region single player

@@ -101,7 +101,8 @@ text = "Cancel"
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-disabled = true
 text = "Create"
 
 [connection signal="pressed" from="Center/Panel/Margin/VBox/Buttons/Cancel" to="." method="close_popup"]
+[connection signal="pressed" from="Center/Panel/Margin/VBox/Buttons/Create" to="." method="_on_create_pressed"]
+[connection signal="text_submitted" from="Center/Panel/Margin/VBox/LobbyName" to="." method="_on_create_pressed" unbinds=1]
