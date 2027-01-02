@@ -11,6 +11,7 @@ extends MenuPage
 @onready var _chat_input : LineEdit = %ChatInput
 @onready var _ready_button : Button = %Ready
 @onready var _start : Button = %Start
+@onready var _start_anyway : Button = %StartAnyway
 @onready var _settings_panel : Control = %SettingsPanel
 @onready var _hint : Label = %Countdown
 
@@ -57,18 +58,37 @@ func _update() -> void:
 	_ready_button.disabled = session.in_match
 	_ready_button.text = "Not Ready" if session.is_member_ready(multiplayer.get_unique_id()) else "Ready"
 	_hint.visible = not _lobby.single_player
-	_hint.text = _hint_text()
+	_show_countdown()
 	if _match_settings != null:
 		_match_settings.show_settings(_lobby.match_settings, session.is_host() and not session.in_match)
 	_show_players()
 
 
+func _process(_delta : float) -> void: #the countdown runs between the lobby's messages
+	if is_visible_in_tree() and is_instance_valid(_lobby):
+		_show_countdown()
+
+
+func _show_countdown() -> void:
+	_hint.text = _hint_text()
+	var session : LobbySession = _lobby.session
+	_start_anyway.visible = session.is_host() and session.get_countdown() == 0.0 and not session.in_match and not session.can_start()
+
+
 func _hint_text() -> String:
 	if _lobby.session.in_match:
 		return "The match is starting..."
+	var seconds : int = ceili(_lobby.session.get_countdown())
+	var when : String = "now" if seconds == 0 else "in 1 second" if seconds == 1 else "in %d seconds" % seconds
 	if not _lobby.session.is_host():
+		if seconds >= 0 and not _lobby.session.is_member_ready(multiplayer.get_unique_id()):
+			return "The host can start the game anyway %s. If you're not ready, you will be kicked from the lobby." % when
 		return "Waiting for the host to start" if _lobby.session.is_member_ready(multiplayer.get_unique_id()) else "Press Ready when you're ready to play"
-	return "" if _lobby.session.can_start() else "Waiting for everyone to be ready"
+	if _lobby.session.can_start():
+		return ""
+	if seconds < 0:
+		return "Waiting for everyone to be ready"
+	return "You can start anyway %s. Players who aren't ready will be removed from the lobby." % when
 
 
 func _show_players() -> void:
@@ -95,6 +115,10 @@ func _show_players() -> void:
 func _on_start_pressed() -> void:
 	if not _lobby.game_manager.is_game_loaded: #(a second press before the menu hides)
 		_lobby.trigger_request_begin_game()
+
+
+func _on_start_anyway_pressed() -> void:
+	_lobby.session.start_anyway()
 
 
 func _on_ready_pressed() -> void:

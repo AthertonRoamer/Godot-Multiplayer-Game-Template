@@ -155,7 +155,6 @@ unique_name_in_owner = true
 visible = false
 custom_minimum_size = Vector2(200, 0)
 layout_mode = 2
-disabled = true
 text = "Start Anyway"
 
 [node name="Leave" type="Button" parent="VBox"]
@@ -168,4 +167,5 @@ text = "Leave Lobby"
 [connection signal="text_submitted" from="VBox/Panels/ChatPanel/VBox/ChatInput" to="." method="_on_chat_submitted"]
 [connection signal="pressed" from="VBox/Buttons/Ready" to="." method="_on_ready_pressed"]
 [connection signal="pressed" from="VBox/Buttons/Start" to="." method="_on_start_pressed"]
+[connection signal="pressed" from="VBox/Buttons/StartAnyway" to="." method="_on_start_anyway_pressed"]
 [connection signal="pressed" from="VBox/Leave" to="." method="_on_leave_pressed"]

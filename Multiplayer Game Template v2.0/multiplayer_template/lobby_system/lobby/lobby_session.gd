@@ -5,8 +5,8 @@ extends Node
 ##version of the game can still be told that it is another version.
 ##
 ##Messages are dictionaries with a "type":
-##  client -> lobby:  join {member, identity, key or code} | ready {ready} | chat {text}
-##  lobby -> client:  sent_away {reason} | state {host, in_match, ready, settings, code} | chat {name, text}
+##  client -> lobby:  join {member, identity, key or code} | ready {ready} | chat {text} | start_anyway
+##  lobby -> client:  sent_away {reason} | state {host, in_match, ready, settings, code, countdown} | chat {name, text}
 
 signal changed #the host, who is ready, the match settings, or whether a match is running
 signal chat_received(player_name : String, text : String)
@@ -19,6 +19,10 @@ var ready_members : Dictionary = {} #peer id -> true. Members from the old menu,
 
 var join_code : String = "" #what the other players type to get in (online only)
 var is_private : bool = false #on the lobby: nobody gets in without the code
+
+var _countdown_end : int = 0 #msec when the host may start without the players who aren't ready. 0: no countdown
+var _countdown_timer : Timer #lobby
+var _starting_anyway : bool = false #lobby: the players who weren't ready are on their way out
 
 var creator_key : String = "" #only who has this key may join first, so the player who created the lobby is its host. Empty: anyone may
 var close_with_host : bool = false #LAN: the lobby runs on the host's computer, so it closes when the host leaves
@@ -33,6 +37,10 @@ func _ready() -> void:
 	lobby.member_joined.connect(_on_member_joined)
 	lobby.member_left.connect(_on_member_left)
 	if lobby.is_master:
+		_countdown_timer = Timer.new()
+		_countdown_timer.one_shot = true
+		_countdown_timer.timeout.connect(push_state)
+		add_child(_countdown_timer)
 		lobby.game_began.connect(_on_match_running.bind(true))
 		lobby.game_ended.connect(_on_match_running.bind(false))
 		if not lobby.single_player:
@@ -69,12 +77,21 @@ func is_member_ready(id : int) -> bool:
 
 ##Whether Start Game may be pressed: every player but the host is ready, and no match is running.
 func can_start() -> bool:
-	if in_match:
+	if in_match or _starting_anyway:
 		return false
 	for member in lobby.members:
 		if member.id != host_id and not is_member_ready(member.id):
 			return false
 	return true
+
+
+##Seconds until the host may start without the players who aren't ready, 0 once they may, or -1 while too few are ready.
+func get_countdown() -> float:
+	return -1.0 if _countdown_end == 0 else maxf(0.0, (_countdown_end - Time.get_ticks_msec()) / 1000.0)
+
+
+func start_anyway() -> void: #on the host's client: removes everyone who isn't ready, and starts the match
+	_to_lobby.rpc_id(1, {"type": "start_anyway"})
 
 
 func set_ready(ready_to_play : bool) -> void: #on a client: this player's own mark
@@ -87,7 +104,7 @@ func send_chat(text : String) -> void:
 
 ##Why nobody can join right now, or "" if they can.
 func closed_reason() -> String:
-	if in_match:
+	if in_match or _starting_anyway:
 		return "Match already started"
 	if lobby.members.size() >= lobby.stats.max_members:
 		return "Lobby is full"
@@ -123,6 +140,8 @@ func _receive_from(id : int, message : Dictionary) -> void: #on the lobby
 			_receive_join(id, message)
 		"ready":
 			_receive_ready(id, bool(message.get("ready", false)))
+		"start_anyway":
+			_receive_start_anyway(id)
 		"chat":
 			_receive_chat(id, str(message.get("text", "")))
 
@@ -135,8 +154,9 @@ func _send_to_members(message : Dictionary) -> void:
 func push_state() -> void: #on the lobby: tells every member how things stand
 	if not lobby.is_master:
 		return
+	_update_countdown()
 	var state : Dictionary = {"type": "state", "host": host_id, "in_match": in_match, "ready": ready_members.keys(), "settings": lobby.match_settings,
-			"code": join_code}
+			"code": join_code, "countdown": get_countdown()}
 	_send_to_members(state)
 	changed.emit()
 
@@ -145,6 +165,8 @@ func _apply_state(state : Dictionary) -> void:
 	host_id = int(state.get("host", 0))
 	in_match = bool(state.get("in_match", false))
 	join_code = str(state.get("code", ""))
+	var countdown : float = float(state.get("countdown", -1.0))
+	_countdown_end = 0 if countdown < 0.0 else Time.get_ticks_msec() + int(countdown * 1000.0)
 	ready_members.clear()
 	for id in state.get("ready", []):
 		ready_members[id] = true
@@ -200,6 +222,46 @@ func _on_no_answer() -> void:
 #endregion
 
 
+##Runs while more than half of the players other than the host are ready, and starts over whenever that stops being true.
+func _update_countdown() -> void:
+	var others : int = 0
+	var ready_count : int = 0
+	for member in lobby.members:
+		if member.id != host_id:
+			others += 1
+			ready_count += int(is_member_ready(member.id))
+	if in_match or ready_count * 2 <= others:
+		_countdown_end = 0
+		_countdown_timer.stop()
+	elif _countdown_end == 0:
+		_countdown_end = Time.get_ticks_msec() + int(Main.main.configuration.start_anyway_time * 1000.0)
+		_countdown_timer.start(Main.main.configuration.start_anyway_time + 0.05) #(every member is told when it is over)
+
+
+func _receive_start_anyway(id : int) -> void:
+	if id != host_id or in_match or _starting_anyway or get_countdown() != 0.0:
+		return
+	_starting_anyway = true #nobody can join or get ready from here on
+	var leaving : Array[int] = []
+	for member in lobby.members:
+		if member.id != host_id and not is_member_ready(member.id):
+			leaving.append(member.id)
+			if _session_members.has(member.id):
+				_to_member.rpc_id(member.id, {"type": "sent_away", "reason": "The host started the match while you weren't ready"})
+	for i in 10: #they leave by themselves once they have been told
+		if not leaving.any(lobby.has_member_with_id):
+			break
+		await get_tree().create_timer(0.1).timeout
+	for member_id : int in leaving:
+		if lobby.has_member_with_id(member_id):
+			lobby.remove_member_by_id(member_id)
+	_starting_anyway = false
+	if host_id == id and not in_match: #(the host may have left meanwhile)
+		lobby.trigger_begin_game()
+	else:
+		push_state()
+
+
 func _receive_chat(id : int, text : String) -> void:
 	var member : LobbyMember = lobby.get_member_by_id(id) if lobby.has_member_with_id(id) else null
 	text = text.strip_escapes().strip_edges().left(Main.main.configuration.max_chat_length)
@@ -211,7 +273,7 @@ func _receive_chat(id : int, text : String) -> void:
 
 
 func _receive_ready(id : int, ready_to_play : bool) -> void:
-	if in_match or id == host_id or not _session_members.has(id):
+	if in_match or _starting_anyway or id == host_id or not _session_members.has(id):
 		return
 	if ready_to_play:
 		ready_members[id] = true
@@ -272,5 +334,6 @@ func _reset() -> void: #on a client: no longer in a lobby
 	host_id = 0
 	in_match = false
 	join_code = ""
+	_countdown_end = 0
 	ready_members.clear()
 	lobby.match_settings = {}
